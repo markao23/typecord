@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+@theme {
+  --color-discord-card: #313338;
+  --color-discord-input: #1e1f22;
+
+  /** Marca e Ações (CTA) */
+  --color-discord-blurple: #5865f2;
+  --color-discord-blurple-hover: #4752c4;
+
+  --color-discord-heading: #f2f3f5;
+  --color-discord-muted: #b5bac1;
+  --color-discord-link: #00a8fc;
+
+  --color-discord-danger: #f23f42;
+
+  --font-sans: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
