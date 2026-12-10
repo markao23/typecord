@@ -1,75 +1,107 @@
-# React + TypeScript + Vite
+# Discord Login UI — React + Tailwind CSS v4
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Interface de autenticação inspirada na tela de login do Discord, construída com foco em **arquitetura de componentes reutilizáveis**, **tipagem estrita com TypeScript** e **configuração CSS-first do Tailwind CSS v4**.
 
-Currently, two official plugins are available:
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+> **Nota:** Adicione aqui um print ou GIF da tela rodando (`![Preview](./docs/preview.png)`).
 
-## React Compiler
+---
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Decisões de UI/UX e Engenharia
 
-## Expanding the ESLint configuration
+* **Dark Mode em camadas:** Uso de tons de grafite (`#313338` para superfície e `#1E1F22` para inputs) em vez de preto puro, criando hierarquia visual e profundidade.
+* **Tailwind CSS v4 (`@theme`):** Paleta customizada declarada diretamente no CSS (`src/index.css`) sem necessidade de `tailwind.config.js`.
+* **Componentes desacoplados:** `DiscordLoginCard` e `FormInput` são componentes de apresentação puros; o `App.tsx` atua como orquestrador de estado e autenticação.
+* **Acessibilidade e Validação:** Uso de `aria-invalid`, `htmlFor`/`id` vinculados e validação inline sem balões nativos do navegador (`noValidate`).
+* **Responsividade intencional:** O bloco de login via QR Code é ocultado automaticamente em telas mobile (`hidden md:flex`).
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+---
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Estrutura do Projeto
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```text
+├── public/                     # Arquivos estáticos
+├── src/
+│   ├── components/
+│   │   ├── DiscordLoginCard.tsx  # Card de login (Formulário + QR Code)
+│   │   └── FormInput.tsx         # Input reutilizável com estados de erro
+│   ├── App.tsx                   # Gerenciamento de estado e fluxo de login
+│   ├── index.css                 # Importação do Tailwind v4 e tokens @theme
+│   └── main.tsx                  # Ponto de entrada da aplicação
+├── .gitignore
+├── index.html
+├── package.json
+├── tsconfig.json
+└── vite.config.ts
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+---
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Pré-requisitos
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+* **Node.js** versão `20.x` ou superior
+* **npm** `10.x` ou superior (ou `pnpm` / `yarn`)
 
+---
+
+## Como Executar e Compilar
+
+### 1. Clonar o repositório
+```bash
+git clone [https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git](https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git)
+cd SEU-REPOSITORIO
 ```
+
+### 2. Instalar dependências
+```bash
+npm install
+```
+
+### 3. Rodar em ambiente de desenvolvimento
+```bash
+npm run dev
+```
+Acesse em `http://localhost:5173`.
+
+### 4. Compilar para produção (Build)
+Verifica a tipagem TypeScript e gera o bundle otimizado na pasta `dist/`:
+```bash
+npm run build
+```
+
+### 5. Testar a build de produção localmente
+```bash
+npm run preview
+```
+
+---
+
+## DevOps, Fluxo Git e Deploy
+
+### Fluxo de Branches e Commits
+O projeto segue **Feature Branch Workflow** com **Conventional Commits**:
+* Branch `main` protegida (apenas código estável via Pull Request).
+* Novas features em branches `feat/<nome-da-feature>` e correções em `fix/<nome-da-correcao>`.
+* Mensagens padronizadas: `feat(auth): ...`, `fix(ui): ...`, `docs(readme): ...`.
+
+### Integração Contínua (CI)
+Antes de qualquer merge na `main`, o código deve passar pelas verificações locais ou via GitHub Actions:
+```bash
+npx tsc --noEmit   # Validação estrita de tipos TypeScript
+npm run build      # Garantia de compilação sem erros
+```
+
+### Deploy
+A aplicação gera arquivos estáticos na pasta `dist/`, pronta para deploy contínuo (CD) em plataformas como **Vercel**, **Netlify** ou **Cloudflare Pages**:
+* **Build Command:** `npm run build`
+* **Output Directory:** `dist`
+
+---
+
+## Licença
+
+Este projeto está sob a licença MIT.
