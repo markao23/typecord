@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { FormInput } from "./FromInput";
+import { QrLoginPanel } from "./QrLoginPanel";
+import type { QrLoginUser } from "../services/qrLogin";
 
 export interface LoginCredentials {
   email: string;
@@ -18,6 +20,8 @@ interface DiscordLoginCardProps {
   serverError?: string;
   onForgotPassword?: () => void;
   onRegisterClick?: () => void;
+  /** Quando informado, exibe o login por QR Code e é chamado ao confirmar. */
+  onQrLogin?: (user: QrLoginUser) => void;
 }
 
 export function DiscordLoginCard({
@@ -26,6 +30,7 @@ export function DiscordLoginCard({
   serverError = "",
   onForgotPassword,
   onRegisterClick,
+  onQrLogin,
 }: DiscordLoginCardProps) {
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
@@ -120,47 +125,11 @@ export function DiscordLoginCard({
       </div>
 
       {/* Coluna Direita: QR Code */}
-      <aside className="hidden md:flex w-[240px] flex-col items-center justify-center text-center">
-        <div className="w-44 h-44 bg-white rounded-md p-2 flex items-center justify-center mb-6 shadow-md">
-          <svg
-            viewBox="0 0 100 100"
-            className="w-full h-full text-discord-input"
-            aria-label="QR Code para login rápido"
-          >
-            <rect x="5" y="5" width="28" height="28" fill="currentColor" rx="3" />
-            <rect x="11" y="11" width="16" height="16" fill="white" rx="1" />
-            <rect x="15" y="15" width="8" height="8" fill="currentColor" />
-
-            <rect x="67" y="5" width="28" height="28" fill="currentColor" rx="3" />
-            <rect x="73" y="11" width="16" height="16" fill="white" rx="1" />
-            <rect x="77" y="15" width="8" height="8" fill="currentColor" />
-
-            <rect x="5" y="67" width="28" height="28" fill="currentColor" rx="3" />
-            <rect x="11" y="73" width="16" height="16" fill="white" rx="1" />
-            <rect x="15" y="77" width="8" height="8" fill="currentColor" />
-
-            <rect x="42" y="10" width="8" height="8" fill="currentColor" />
-            <rect x="52" y="20" width="8" height="18" fill="currentColor" />
-            <rect x="42" y="42" width="16" height="16" fill="#5865f2" rx="4" />
-            <rect x="10" y="45" width="20" height="8" fill="currentColor" />
-            <rect x="67" y="45" width="24" height="8" fill="currentColor" />
-            <rect x="45" y="67" width="12" height="24" fill="currentColor" />
-            <rect x="67" y="67" width="24" height="10" fill="currentColor" />
-            <rect x="77" y="82" width="14" height="10" fill="currentColor" />
-          </svg>
-        </div>
-
-        <h2 className="text-xl font-semibold text-discord-heading mb-2">
-          Entrar com código QR
-        </h2>
-        <p className="text-sm text-discord-muted leading-relaxed">
-          Escaneie isto com o{" "}
-          <strong className="text-discord-heading font-semibold">
-            app móvel do Discord
-          </strong>{" "}
-          para fazer login imediatamente.
-        </p>
-      </aside>
+      {onQrLogin && (
+        <aside className="hidden md:flex w-[240px] flex-col items-center justify-center">
+          <QrLoginPanel onApproved={onQrLogin} />
+        </aside>
+      )}
     </section>
   );
 }

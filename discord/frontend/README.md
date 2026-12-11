@@ -18,6 +18,7 @@ Interface de autenticação inspirada na tela de login do Discord, construída c
 * **Componentes desacoplados:** `DiscordLoginCard` e `FormInput` são componentes de apresentação puros; o `App.tsx` atua como orquestrador de estado e autenticação.
 * **Acessibilidade e Validação:** Uso de `aria-invalid`, `htmlFor`/`id` vinculados e validação inline sem balões nativos do navegador (`noValidate`).
 * **Responsividade intencional:** O bloco de login via QR Code é ocultado automaticamente em telas mobile (`hidden md:flex`).
+* **Login por QR Code desacoplado do transporte:** A UI conversa só com `src/services/qrLogin.ts`; trocar o mock por uma API real não exige mudar componentes.
 
 ---
 
@@ -28,7 +29,13 @@ Interface de autenticação inspirada na tela de login do Discord, construída c
 ├── src/
 │   ├── components/
 │   │   ├── DiscordLoginCard.tsx  # Card de login (Formulário + QR Code)
-│   │   └── FormInput.tsx         # Input reutilizável com estados de erro
+│   │   ├── FormInput.tsx         # Input reutilizável com estados de erro
+│   │   ├── QrLoginPanel.tsx      # QR Code da sessão e seus estados
+│   │   └── QrLoginApproval.tsx   # Tela de confirmação (papel do app móvel)
+│   ├── hooks/
+│   │   └── useQrLogin.ts         # Ciclo de vida da sessão de login por QR
+│   ├── services/
+│   │   └── qrLogin.ts            # Criação/escuta de sessões QR (mock)
 │   ├── App.tsx                   # Gerenciamento de estado e fluxo de login
 │   ├── index.css                 # Importação do Tailwind v4 e tokens @theme
 │   └── main.tsx                  # Ponto de entrada da aplicação
@@ -38,6 +45,31 @@ Interface de autenticação inspirada na tela de login do Discord, construída c
 ├── tsconfig.json
 └── vite.config.ts
 ```
+
+---
+
+## Login por QR Code
+
+1. A tela de login cria uma sessão (válida por **2 minutos**) e exibe a URL dela (`/?qr=<id>`) como QR Code.
+2. Um dispositivo já autenticado abre essa URL: a tela de login passa para **"Confira seu celular!"**.
+3. O dispositivo confirma (**Sim, fazer login**) e a tela de login entra na conta, ou recusa (**Cancelar**).
+
+Códigos expirados, já usados ou inexistentes são rejeitados. Depois de expirar ou ser recusado, o botão **Gerar novo código** cria outra sessão.
+
+### Testando localmente
+Ainda não há backend: o mock em `src/services/qrLogin.ts` usa `BroadcastChannel`, então o "celular" precisa ser **outra aba do mesmo navegador**. Em `npm run dev`, o link **[dev] Simular leitura em nova aba** abaixo do QR abre essa tela. O dispositivo simulado está logado como `admin@discord.com`.
+
+### Integrando com um backend
+Substitua as funções de `src/services/qrLogin.ts` mantendo as assinaturas:
+
+| Função | Lado | Implementação real sugerida |
+| --- | --- | --- |
+| `createQrSession()` | Navegador | `POST /auth/qr` → `{ id, url, expiresAt }` |
+| `subscribeToQrSession()` | Navegador | WebSocket/SSE emitindo `scanned`, `approved`, `denied` |
+| `reportQrScan()` | App móvel | `POST /auth/qr/:id/scan` (autenticado) |
+| `approveQrLogin()` / `denyQrLogin()` | App móvel | `POST /auth/qr/:id/approve` / `deny` |
+
+O evento `approved` deve entregar ao navegador um token de sessão emitido pelo servidor, e não os dados do usuário vindos do cliente.
 
 ---
 
