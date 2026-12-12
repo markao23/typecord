@@ -6,6 +6,13 @@ const envSchema = z.object({
   PORT: z.coerce.number().default(3333),
   HOST: z.string().default("0.0.0.0"),
   FRONTEND_URL: z.string().url().default("http://localhost:5173"),
+
+  DB_HOST: z.string().default("127.0.0.1"),
+  DB_PORT: z.coerce.number().default(3306),
+  DB_USER: z.string().min(1, "DB_USER é obrigatorio"),
+  DB_PASSWORD: z.string().default(""),
+  DB_NAME: z.string().min(1, "DB_NAME é obrigatorio"),
+  DB_CONNECTION_LIMIT: z.coerce.number().int().positive().default(10)
 });
 
 const parsed = envSchema.safeParse(process.env);
