@@ -1,6 +1,7 @@
-import Fastify from "fastify";
+import Fastify, { type FastifyError } from "fastify";
 import cors from "@fastify/cors";
 import { env } from "./env.js";
+import { db } from "./lib/mysql.js";
 import { healthRoutes } from "./routes/health.js";
 import { AuthService } from "./modules/auth/auth.service.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
@@ -10,19 +11,18 @@ import {
   emitQrLoginEvent,
   registerQrLoginSocket,
 } from "./modules/qr-login/qr-login.socket.js";
+import { MySqlUserRepository } from "./modules/users/mysql-user.repository.js";
+import type { UserRepository } from "./modules/users/user.repository.js";
 import { createSocketServer } from "./realtime/socket.js";
-
-/** Conta criada fora de produção, a mesma que o mock do frontend usa. */
-export const DEV_USER = {
-  username: "admin",
-  email: "admin@discord.com",
-  password: "123456",
-};
 
 export interface BuildAppOptions {
   logger?: boolean;
   /** Validade das sessões de QR (útil nos testes). */
   qrSessionTtlMs?: number;
+  /** Padrão: MySQL. Os testes passam uma implementação em memória. */
+  users?: UserRepository;
+  /** Padrão: ping no MySQL. */
+  checkDatabase?: () => Promise<boolean>;
 }
 
 export function buildApp(options: BuildAppOptions = {}) {
@@ -35,9 +35,16 @@ export function buildApp(options: BuildAppOptions = {}) {
     credentials: true,
   });
 
+  // Erros inesperados (ex.: banco fora do ar) não expõem detalhes ao cliente.
+  app.setErrorHandler<FastifyError>((error, request, reply) => {
+    if (error.statusCode && error.statusCode < 500) return reply.send(error);
+    request.log.error(error);
+    return reply.code(500).send({ message: "Erro interno do servidor." });
+  });
+
   // O Socket.IO compartilha o servidor HTTP do Fastify (mesma porta).
   const io = createSocketServer(app.server, env.FRONTEND_URL);
-  const auth = new AuthService();
+  const auth = new AuthService(options.users ?? new MySqlUserRepository(db));
   const qrLogin = new QrLoginService({
     auth,
     emit: (sessionId, event) => emitQrLoginEvent(io, sessionId, event),
@@ -45,16 +52,17 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   registerQrLoginSocket(io, qrLogin);
 
-  if (env.NODE_ENV !== "production") {
-    app.register(async () => {
-      await auth.createUser(DEV_USER);
-    });
-  }
-
   app.decorateRequest("user", null);
-  app.register(healthRoutes);
-  app.register(authRoutes, { auth });
-  app.register(qrLoginRoutes, { auth, qrLogin, frontendUrl: env.FRONTEND_URL });
+
+  // Todas as rotas HTTP ficam sob /api (o Socket.IO continua em /socket.io).
+  app.register(
+    async (api) => {
+      api.register(healthRoutes, { checkDatabase: options.checkDatabase });
+      api.register(authRoutes, { auth });
+      api.register(qrLoginRoutes, { auth, qrLogin, frontendUrl: env.FRONTEND_URL });
+    },
+    { prefix: "/api" },
+  );
 
   app.addHook("preClose", async () => {
     qrLogin.dispose();

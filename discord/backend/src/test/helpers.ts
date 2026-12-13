@@ -1,16 +1,32 @@
 import type { AddressInfo } from "node:net";
 import { io as connect, type Socket } from "socket.io-client";
-import { buildApp, DEV_USER, type BuildAppOptions } from "../app.js";
+import { buildApp, type BuildAppOptions } from "../app.js";
 import type {
   ClientToServerEvents,
   ServerToClientEvents,
 } from "../realtime/socket.js";
+import { InMemoryUserRepository } from "./in-memory-user-repository.js";
 
 export type TestSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
-/** Sobe o app numa porta livre e devolve helpers para HTTP e Socket.IO. */
+export const TEST_USER = {
+  username: "admin",
+  email: "admin@discord.com",
+  password: "senha-forte-123",
+};
+
+/**
+ * Sobe o app numa porta livre, com usuários em memória (sem MySQL),
+ * e devolve helpers para HTTP e Socket.IO.
+ */
 export async function startTestServer(options: BuildAppOptions = {}) {
-  const app = buildApp({ logger: false, ...options });
+  const users = new InMemoryUserRepository();
+  const app = buildApp({
+    logger: false,
+    users,
+    checkDatabase: async () => true,
+    ...options,
+  });
   await app.listen({ port: 0, host: "127.0.0.1" });
   const { port } = app.server.address() as AddressInfo;
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -34,9 +50,14 @@ export async function startTestServer(options: BuildAppOptions = {}) {
     return { status: res.status, body: text ? JSON.parse(text) : null };
   }
 
+  /** Cadastra o `TEST_USER` (se ainda não existe) e devolve um token dele. */
   async function login() {
-    const res = await request("POST", "/auth/login", {
-      body: { email: DEV_USER.email, password: DEV_USER.password },
+    if (!(await users.findByEmail(TEST_USER.email))) {
+      const res = await request("POST", "/api/auth/register", { body: TEST_USER });
+      if (res.status !== 201) throw new Error(`Cadastro falhou: ${res.status}`);
+    }
+    const res = await request("POST", "/api/auth/login", {
+      body: { email: TEST_USER.email, password: TEST_USER.password },
     });
     return res.body.token as string;
   }
@@ -56,7 +77,7 @@ export async function startTestServer(options: BuildAppOptions = {}) {
     await app.close();
   }
 
-  return { app, request, login, connectSocket, close };
+  return { app, users, request, login, connectSocket, close };
 }
 
 /** Resolve com o payload do próximo `event`, ou falha após `timeoutMs`. */

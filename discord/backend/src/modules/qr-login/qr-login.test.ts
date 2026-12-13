@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { DEV_USER } from "../../app.js";
 import { env } from "../../env.js";
-import { nextEvent, startTestServer, type TestSocket } from "../../test/helpers.js";
+import {
+  nextEvent,
+  startTestServer,
+  TEST_USER,
+  type TestSocket,
+} from "../../test/helpers.js";
 
 type Server = Awaited<ReturnType<typeof startTestServer>>;
 
 /** Tela de login: cria a sessão e se inscreve nos eventos dela. */
 async function openLoginScreen(server: Server) {
-  const created = await server.request("POST", "/auth/qr");
+  const created = await server.request("POST", "/api/auth/qr");
   assert.equal(created.status, 201);
 
   const socket = await server.connectSocket();
@@ -33,29 +37,29 @@ describe("login por QR Code", () => {
     assert.equal(session.url, new URL(`/?qr=${session.id}`, env.FRONTEND_URL).href);
 
     const scanned = nextEvent(socket, "qr:scanned");
-    const scan = await server.request("POST", `/auth/qr/${session.id}/scan`, {
+    const scan = await server.request("POST", `/api/auth/qr/${session.id}/scan`, {
       token: deviceToken,
     });
     assert.equal(scan.status, 204);
     assert.deepEqual(await scanned, {
-      user: { username: DEV_USER.username, email: DEV_USER.email },
+      user: { username: TEST_USER.username, email: TEST_USER.email },
     });
 
     const approved = nextEvent(socket, "qr:approved");
-    const approve = await server.request("POST", `/auth/qr/${session.id}/approve`, {
+    const approve = await server.request("POST", `/api/auth/qr/${session.id}/approve`, {
       token: deviceToken,
     });
     assert.equal(approve.status, 204);
 
     const { token, user } = await approved;
     assert.notEqual(token, deviceToken);
-    assert.equal(user.email, DEV_USER.email);
+    assert.equal(user.email, TEST_USER.email);
 
-    const me = await server.request("GET", "/auth/me", { token });
+    const me = await server.request("GET", "/api/auth/me", { token });
     assert.equal(me.status, 200);
 
     // A sessão só pode ser usada uma vez.
-    const again = await server.request("POST", `/auth/qr/${session.id}/approve`, {
+    const again = await server.request("POST", `/api/auth/qr/${session.id}/approve`, {
       token: deviceToken,
     });
     assert.equal(again.status, 404);
@@ -66,10 +70,10 @@ describe("login por QR Code", () => {
     const { session, socket } = await openLoginScreen(server);
     const deviceToken = await server.login();
 
-    await server.request("POST", `/auth/qr/${session.id}/scan`, { token: deviceToken });
+    await server.request("POST", `/api/auth/qr/${session.id}/scan`, { token: deviceToken });
 
     const denied = nextEvent(socket, "qr:denied");
-    const deny = await server.request("POST", `/auth/qr/${session.id}/deny`, {
+    const deny = await server.request("POST", `/api/auth/qr/${session.id}/deny`, {
       token: deviceToken,
     });
     assert.equal(deny.status, 204);
@@ -81,7 +85,7 @@ describe("login por QR Code", () => {
     const { session } = await openLoginScreen(server);
     const deviceToken = await server.login();
 
-    const approve = await server.request("POST", `/auth/qr/${session.id}/approve`, {
+    const approve = await server.request("POST", `/api/auth/qr/${session.id}/approve`, {
       token: deviceToken,
     });
     assert.equal(approve.status, 409);
@@ -91,7 +95,7 @@ describe("login por QR Code", () => {
     server = await startTestServer();
     const { session } = await openLoginScreen(server);
 
-    const scan = await server.request("POST", `/auth/qr/${session.id}/scan`);
+    const scan = await server.request("POST", `/api/auth/qr/${session.id}/scan`);
     assert.equal(scan.status, 401);
   });
 
@@ -100,7 +104,7 @@ describe("login por QR Code", () => {
     const deviceToken = await server.login();
 
     for (const id of [crypto.randomUUID(), "nao-e-uuid"]) {
-      const res = await server.request("POST", `/auth/qr/${id}/scan`, {
+      const res = await server.request("POST", `/api/auth/qr/${id}/scan`, {
         token: deviceToken,
       });
       assert.equal(res.status, 404);
@@ -109,7 +113,7 @@ describe("login por QR Code", () => {
 
   it("só quem tem o secret escuta a sessão", async () => {
     server = await startTestServer();
-    const created = await server.request("POST", "/auth/qr");
+    const created = await server.request("POST", "/api/auth/qr");
     const socket: TestSocket = await server.connectSocket();
 
     const ack = await socket.emitWithAck("qr:subscribe", {
@@ -127,7 +131,7 @@ describe("login por QR Code", () => {
 
     await expired;
 
-    const scan = await server.request("POST", `/auth/qr/${session.id}/scan`, {
+    const scan = await server.request("POST", `/api/auth/qr/${session.id}/scan`, {
       token: deviceToken,
     });
     assert.equal(scan.status, 404);

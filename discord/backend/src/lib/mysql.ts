@@ -7,7 +7,7 @@ import { env } from "../env.js";
  *  * Reutiliza conecxões abertas entre as requisições http, evitando o custo de abrir 
  *  * e fechar um handsnake TCP/SQL a cada query
  */
-const db = mysql.createPool({
+export const db = mysql.createPool({
    host: env.DB_HOST,
    port: env.DB_PORT,
    user: env.DB_USER,

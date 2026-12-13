@@ -1,0 +1,24 @@
+# MySQL para desenvolvimento local: docker compose up -d
+# As credenciais batem com o .env.example.
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: typecord-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: typecord
+      MYSQL_USER: typecord
+      MYSQL_PASSWORD: typecord
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ptypecord", "-utypecord"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  mysql-data:
