@@ -64,10 +64,10 @@ Substitua as funções de `src/services/qrLogin.ts` mantendo as assinaturas:
 
 | Função | Lado | Implementação real sugerida |
 | --- | --- | --- |
-| `createQrSession()` | Navegador | `POST /auth/qr` → `{ id, url, expiresAt }` |
+| `createQrSession()` | Navegador | `POST /api/auth/qr` → `{ id, url, expiresAt }` |
 | `subscribeToQrSession()` | Navegador | WebSocket/SSE emitindo `scanned`, `approved`, `denied` |
-| `reportQrScan()` | App móvel | `POST /auth/qr/:id/scan` (autenticado) |
-| `approveQrLogin()` / `denyQrLogin()` | App móvel | `POST /auth/qr/:id/approve` / `deny` |
+| `reportQrScan()` | App móvel | `POST /api/auth/qr/:id/scan` (autenticado) |
+| `approveQrLogin()` / `denyQrLogin()` | App móvel | `POST /api/auth/qr/:id/approve` / `deny` |
 
 O evento `approved` deve entregar ao navegador um token de sessão emitido pelo servidor, e não os dados do usuário vindos do cliente.
 

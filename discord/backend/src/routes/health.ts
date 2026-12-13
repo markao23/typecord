@@ -1,9 +1,17 @@
 import type { FastifyInstance } from "fastify";
 import { checkDatabaseConnection } from "../lib/mysql.js"
 
-export async function healthRoutes(app: FastifyInstance) {
+interface HealthRoutesOptions {
+  /** Checagem do banco; os testes trocam por uma que não precisa de MySQL. */
+  checkDatabase?: () => Promise<boolean>;
+}
+
+export async function healthRoutes(
+  app: FastifyInstance,
+  { checkDatabase = checkDatabaseConnection }: HealthRoutesOptions = {},
+) {
   app.get("/health", async (_request, reply) => {
-    const dbOk = await checkDatabaseConnection();
+    const dbOk = await checkDatabase();
     const status = dbOk ? 200 : 503;
 
     return reply.status(status).send({

@@ -8,7 +8,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test \"src/**/*.test.ts\""
+    "test": "node --import tsx --import ./src/test/setup-env.ts --test \"src/**/*.test.ts\"",
+    "db:migrate": "tsx src/db/migrate.ts"
   },
   "keywords": [],
   "type": "module",

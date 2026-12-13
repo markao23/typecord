@@ -18,7 +18,7 @@ export function bearerToken(request: FastifyRequest): string | null {
 export function requireAuth(auth: AuthService) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     const token = bearerToken(request);
-    const user = token ? auth.resolveToken(token) : null;
+    const user = token ? await auth.resolveToken(token) : null;
 
     if (!user) {
       return reply.code(401).send({ message: "Não autenticado." });

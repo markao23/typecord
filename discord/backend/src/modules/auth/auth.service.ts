@@ -1,78 +1,76 @@
-import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
+import { randomBytes } from "node:crypto";
+import {
+  DuplicateUserError,
+  toPublicUser,
+  type User,
+  type UserRepository,
+} from "../users/user.repository.js";
+import { hashPassword, verifyPassword } from "./password.js";
 
-const scryptAsync = promisify(scrypt) as (
-  password: string,
-  salt: Buffer,
-  keylen: number,
-) => Promise<Buffer>;
+export type { User } from "../users/user.repository.js";
 
-const HASH_LENGTH = 64;
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-/** Usado quando o e-mail não existe, para o tempo de resposta não revelar isso. */
-const DUMMY_SALT = randomBytes(16);
-const DUMMY_HASH = Buffer.alloc(HASH_LENGTH);
-
-export interface User {
-  id: string;
-  username: string;
-  email: string;
-}
-
-interface StoredUser extends User {
-  passwordSalt: Buffer;
-  passwordHash: Buffer;
-}
 
 interface StoredToken {
   userId: string;
   expiresAt: number;
 }
 
+export type RegisterResult =
+  | { ok: true; user: User }
+  | { ok: false; error: "email_taken" | "username_taken" };
+
 /**
- * Usuários e tokens de sessão.
+ * Cadastro, login e tokens de sessão.
  *
- * Ainda não há banco de dados: tudo fica em memória e se perde ao reiniciar.
- * Quando o banco entrar, só esta classe precisa mudar.
+ * Os usuários ficam no banco (com a senha em hash). Os tokens ainda ficam em
+ * memória: reiniciar o servidor desloga todo mundo.
  */
 export class AuthService {
-  private readonly users = new Map<string, StoredUser>();
   private readonly tokens = new Map<string, StoredToken>();
+  /** Hash de uma senha aleatória, comparado quando o e-mail não existe. */
+  private dummyHash?: Promise<string>;
 
-  async createUser(input: {
+  constructor(private readonly users: UserRepository) {}
+
+  async register(input: {
     username: string;
     email: string;
     password: string;
-  }): Promise<User> {
-    const email = input.email.trim().toLowerCase();
-    if (this.findByEmail(email)) {
-      throw new Error(`E-mail já cadastrado: ${email}`);
+  }): Promise<RegisterResult> {
+    const email = normalizeEmail(input.email);
+    const username = input.username.trim().toLowerCase();
+
+    if (await this.users.findByEmail(email)) return { ok: false, error: "email_taken" };
+    if (await this.users.findByUsername(username)) {
+      return { ok: false, error: "username_taken" };
     }
 
-    const passwordSalt = randomBytes(16);
-    const user: StoredUser = {
-      id: randomUUID(),
-      username: input.username,
-      email,
-      passwordSalt,
-      passwordHash: await scryptAsync(input.password, passwordSalt, HASH_LENGTH),
-    };
-    this.users.set(user.id, user);
-    return toPublicUser(user);
+    try {
+      const user = await this.users.create({
+        username,
+        email,
+        passwordHash: await hashPassword(input.password),
+      });
+      return { ok: true, user };
+    } catch (err) {
+      if (err instanceof DuplicateUserError) {
+        return { ok: false, error: `${err.field}_taken` };
+      }
+      throw err;
+    }
   }
 
   /** Retorna o usuário se e-mail e senha conferem; caso contrário, `null`. */
   async verifyCredentials(email: string, password: string): Promise<User | null> {
-    const user = this.findByEmail(email.trim().toLowerCase());
-    const hash = await scryptAsync(
-      password,
-      user?.passwordSalt ?? DUMMY_SALT,
-      HASH_LENGTH,
-    );
-    const expected = user?.passwordHash ?? DUMMY_HASH;
+    const user = await this.users.findByEmail(normalizeEmail(email));
 
-    if (!user || !timingSafeEqual(hash, expected)) return null;
-    return toPublicUser(user);
+    // Sem o usuário, compara com um hash qualquer mesmo assim: o tempo de
+    // resposta não deve revelar se o e-mail está cadastrado.
+    this.dummyHash ??= hashPassword(randomBytes(16).toString("hex"));
+    const matches = await verifyPassword(password, user?.passwordHash ?? (await this.dummyHash));
+
+    return user && matches ? toPublicUser(user) : null;
   }
 
   issueToken(userId: string): string {
@@ -82,7 +80,7 @@ export class AuthService {
   }
 
   /** Usuário dono do token, ou `null` se o token não existe ou expirou. */
-  resolveToken(token: string): User | null {
+  async resolveToken(token: string): Promise<User | null> {
     const stored = this.tokens.get(token);
     if (!stored) return null;
 
@@ -91,22 +89,15 @@ export class AuthService {
       return null;
     }
 
-    const user = this.users.get(stored.userId);
+    const user = await this.users.findById(stored.userId);
     return user ? toPublicUser(user) : null;
   }
 
   revokeToken(token: string): void {
     this.tokens.delete(token);
   }
-
-  private findByEmail(email: string): StoredUser | undefined {
-    for (const user of this.users.values()) {
-      if (user.email === email) return user;
-    }
-    return undefined;
-  }
 }
 
-function toPublicUser({ id, username, email }: StoredUser): User {
-  return { id, username, email };
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
 }
