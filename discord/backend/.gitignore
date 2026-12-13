@@ -1,4 +1,6 @@
 package-lock.json
 node_modules/
-.env
 dist/
+
+# Nenhum arquivo de ambiente vai para o repositório (nem exemplos).
+.env*

@@ -6,9 +6,10 @@ Os usuários ficam no **MySQL**, com a senha salva só como hash (scrypt). Token
 
 ## Como rodar
 
+Crie um arquivo `.env` nesta pasta com as variáveis da [tabela abaixo](#variáveis-de-ambiente). Arquivos `.env*` não vão para o repositório.
+
 ```bash
-cp .env.example .env
-docker compose up -d   # sobe o MySQL local (credenciais iguais às do .env.example)
+docker compose up -d   # sobe o MySQL local
 npm install
 npm run db:migrate     # cria as tabelas (pode rodar quantas vezes quiser)
 npm run dev            # http://localhost:3333
@@ -23,16 +24,21 @@ Para ter uma conta, cadastre-se em `POST /api/auth/register`.
 
 ## Variáveis de ambiente
 
-| Variável | Padrão | Uso |
-| --- | --- | --- |
-| `NODE_ENV` | `development` | `development` liga os logs do Fastify |
-| `PORT` | `3333` | Porta HTTP e Socket.IO |
-| `HOST` | `0.0.0.0` | Interface de rede |
-| `FRONTEND_URL` | `http://localhost:5173` | CORS e base da URL codificada no QR |
-| `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3306` | Endereço do MySQL |
-| `DB_USER` / `DB_NAME` | — (obrigatórias) | Usuário e banco |
-| `DB_PASSWORD` | vazio | Senha do banco |
-| `DB_CONNECTION_LIMIT` | `10` | Tamanho do pool de conexões |
+Só `DB_USER` e `DB_NAME` são obrigatórias; as outras têm valor padrão. A última coluna mostra o valor para usar com o MySQL do `docker-compose.yml`.
+
+| Variável | Padrão | Uso | Com o docker-compose |
+| --- | --- | --- | --- |
+| `NODE_ENV` | `development` | `development` liga os logs do Fastify | |
+| `PORT` | `3333` | Porta HTTP e Socket.IO | |
+| `HOST` | `0.0.0.0` | Interface de rede | |
+| `FRONTEND_URL` | `http://localhost:5173` | CORS e base da URL codificada no QR | |
+| `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3306` | Endereço do MySQL | padrão |
+| `DB_USER` | — | Usuário do banco | `typecord` |
+| `DB_PASSWORD` | vazio | Senha do banco | `typecord` |
+| `DB_NAME` | — | Nome do banco | `typecord` |
+| `DB_CONNECTION_LIMIT` | `10` | Tamanho do pool de conexões | |
+
+Os testes (`npm test`) não usam o `.env`: `src/test/setup-env.ts` preenche o que o `env.ts` exige.
 
 ## Rotas HTTP
 
