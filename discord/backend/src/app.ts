@@ -32,6 +32,7 @@ export function buildApp(options: BuildAppOptions = {}) {
 
   app.register(cors, {
     origin: env.FRONTEND_URL,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     credentials: true,
   });
 
