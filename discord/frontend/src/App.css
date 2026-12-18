@@ -2,7 +2,9 @@
 
 @theme {
   --color-discord-card: #313338;
+  --color-discord-sidebar: #2b2d31;
   --color-discord-input: #1e1f22;
+  --color-discord-hover: #35373c;
 
   /** Marca e Ações (CTA) */
   --color-discord-blurple: #5865f2;
@@ -15,4 +17,10 @@
   --color-discord-danger: #f23f42;
 
   --font-sans: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+body {
+  background-color: var(--color-discord-card);
+  color: var(--color-discord-heading);
+  font-family: var(--font-sans);
 }
