@@ -18,7 +18,8 @@ Interface de autenticação inspirada na tela de login do Discord, construída c
 * **Componentes desacoplados:** `DiscordLoginCard` e `FormInput` são componentes de apresentação puros; o `App.tsx` atua como orquestrador de estado e autenticação.
 * **Acessibilidade e Validação:** Uso de `aria-invalid`, `htmlFor`/`id` vinculados e validação inline sem balões nativos do navegador (`noValidate`).
 * **Responsividade intencional:** O bloco de login via QR Code é ocultado automaticamente em telas mobile (`hidden md:flex`).
-* **Login por QR Code desacoplado do transporte:** A UI conversa só com `src/services/qrLogin.ts`; trocar o mock por uma API real não exige mudar componentes.
+* **Login por QR Code desacoplado do transporte:** A UI conversa só com `src/services/qrLogin.ts`, que usa a API e o Socket.IO do backend.
+* **Um endereço só:** em desenvolvimento o Vite repassa `/api` e `/socket.io` para o backend (`vite.config.ts`), então o navegador fala só com `localhost:5173`. Isso também deixa expor tudo por um único túnel.
 
 ---
 
@@ -29,14 +30,27 @@ Interface de autenticação inspirada na tela de login do Discord, construída c
 ├── src/
 │   ├── components/
 │   │   ├── DiscordLoginCard.tsx  # Card de login (Formulário + QR Code)
+│   │   ├── RegisterCard.tsx      # Card de cadastro
 │   │   ├── FormInput.tsx         # Input reutilizável com estados de erro
 │   │   ├── QrLoginPanel.tsx      # QR Code da sessão e seus estados
-│   │   └── QrLoginApproval.tsx   # Tela de confirmação (papel do app móvel)
+│   │   ├── QrLoginApproval.tsx   # Tela de confirmação (papel do app móvel)
+│   │   └── chat/                 # Chat real: canais, mensagens, campo de envio
+│   ├── features/
+│   │   ├── auth/LoginPage.tsx    # Tela de login e cadastro
+│   │   └── chat/                 # Amigos, DMs e servidores de exemplo (ainda mock)
 │   ├── hooks/
+│   │   ├── useAuth.ts            # Sessão do usuário logado (contexto)
+│   │   ├── useChat.ts            # Canais, histórico e mensagens em tempo real
 │   │   └── useQrLogin.ts         # Ciclo de vida da sessão de login por QR
+│   ├── layouts/RootLayout.tsx    # Barra de servidores à esquerda
+│   ├── routes/paths.ts           # Rotas da aplicação
 │   ├── services/
-│   │   └── qrLogin.ts            # Criação/escuta de sessões QR (mock)
-│   ├── App.tsx                   # Gerenciamento de estado e fluxo de login
+│   │   ├── api.ts                # fetch para /api com token e erros
+│   │   ├── auth.ts               # Login, cadastro, sessão salva
+│   │   ├── chat.ts               # Canais e mensagens
+│   │   ├── qrLogin.ts            # Sessões de login por QR
+│   │   └── socket.ts             # Conexão Socket.IO e tipos dos eventos
+│   ├── App.tsx                   # Sessão do usuário e rotas
 │   ├── index.css                 # Importação do Tailwind v4 e tokens @theme
 │   └── main.tsx                  # Ponto de entrada da aplicação
 ├── .gitignore
@@ -50,26 +64,49 @@ Interface de autenticação inspirada na tela de login do Discord, construída c
 
 ## Login por QR Code
 
-1. A tela de login cria uma sessão (válida por **2 minutos**) e exibe a URL dela (`/?qr=<id>`) como QR Code.
+1. A tela de login cria uma sessão (válida por **2 minutos**) e exibe a URL dela (`/login?qr=<id>`) como QR Code.
 2. Um dispositivo já autenticado abre essa URL: a tela de login passa para **"Confira seu celular!"**.
 3. O dispositivo confirma (**Sim, fazer login**) e a tela de login entra na conta, ou recusa (**Cancelar**).
 
 Códigos expirados, já usados ou inexistentes são rejeitados. Depois de expirar ou ser recusado, o botão **Gerar novo código** cria outra sessão.
 
-### Testando localmente
-Ainda não há backend: o mock em `src/services/qrLogin.ts` usa `BroadcastChannel`, então o "celular" precisa ser **outra aba do mesmo navegador**. Em `npm run dev`, o link **[dev] Simular leitura em nova aba** abaixo do QR abre essa tela. O dispositivo simulado está logado como `admin@discord.com`.
+O "celular" precisa estar logado: quem abre o link do QR sem estar logado vê a tela de login primeiro. Em `npm run dev`, o link **[dev] Simular leitura em nova aba** abaixo do QR abre a tela de confirmação (use outra janela, anônima, logada com outra conta, para ver as duas telas ao mesmo tempo).
 
-### Integrando com um backend
-Substitua as funções de `src/services/qrLogin.ts` mantendo as assinaturas:
+A URL do QR usa o endereço em que o site foi aberto, então funciona também pelo túnel.
 
-| Função | Lado | Implementação real sugerida |
-| --- | --- | --- |
-| `createQrSession()` | Navegador | `POST /api/auth/qr` → `{ id, url, expiresAt }` |
-| `subscribeToQrSession()` | Navegador | WebSocket/SSE emitindo `scanned`, `approved`, `denied` |
-| `reportQrScan()` | App móvel | `POST /api/auth/qr/:id/scan` (autenticado) |
-| `approveQrLogin()` / `denyQrLogin()` | App móvel | `POST /api/auth/qr/:id/approve` / `deny` |
+---
 
-O evento `approved` deve entregar ao navegador um token de sessão emitido pelo servidor, e não os dados do usuário vindos do cliente.
+## Chat
+
+Depois de entrar (login, cadastro ou QR), o usuário cai no chat do servidor **typecord** (ícone **TC**): canais de texto na lateral, mensagens com histórico e envio em tempo real.
+
+| Rota | Tela |
+| --- | --- |
+| `/login` | Login e cadastro |
+| `/channels/typecord/<canal>` | Chat real (ex.: `/channels/typecord/geral`); canal que não existe cai no `#geral` |
+| `/channels/@me` | Amigos e DMs (ainda mock) |
+| `/channels/<servidor>/<canal>` | Servidores de exemplo **RB** e **TS** (ainda mock) |
+
+* **Enter** envia, **Shift+Enter** quebra a linha.
+* O botão **+** ao lado de "Canais de texto" cria um canal, que aparece na hora para todo mundo.
+* Canais com mensagens novas ficam em negrito com uma marquinha.
+* Se a conexão cair, aparece um aviso e o chat busca o que perdeu quando ela volta.
+* No celular, a lista de canais abre no botão ☰.
+
+O login fica salvo no navegador (`localStorage`). Como os tokens do backend ainda ficam em memória, reiniciar o backend desloga todo mundo.
+
+---
+
+## Testando com alguém de outra rede (túnel)
+
+O backend e o site rodam no seu PC. Para alguém de outra rede acessar, crie um túnel público para o Vite com o [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), que é grátis e não exige conta:
+
+```bash
+winget install --id Cloudflare.cloudflared   # uma vez só (ou baixe o .exe no GitHub da Cloudflare)
+cloudflared tunnel --url http://localhost:5173
+```
+
+Ele mostra um endereço `https://<nomes-aleatórios>.trycloudflare.com`: é só mandar para a outra pessoa. O endereço muda a cada vez que o túnel é aberto e só funciona enquanto o seu PC estiver com o backend, o Vite e o túnel rodando. O `vite.config.ts` já libera os endereços `*.trycloudflare.com`.
 
 ---
 
@@ -94,6 +131,7 @@ npm install
 ```
 
 ### 3. Rodar em ambiente de desenvolvimento
+O backend precisa estar rodando (veja `discord/backend/README.md`; por padrão em `http://localhost:3333`, ou defina `BACKEND_URL`).
 ```bash
 npm run dev
 ```

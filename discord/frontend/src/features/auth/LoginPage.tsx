@@ -1,55 +1,91 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { DiscordLoginCard } from "../../components/DiscordLoginCard";
 import type { LoginCredentials } from "../../components/DiscordLoginCard";
-import type { QrLoginUser } from "../../services/qrLogin";
-import { PATHS } from "../../routes/paths";
-
-export interface User {
-  email: string;
-}
+import { RegisterCard } from "../../components/RegisterCard";
+import type { RegisterData, RegisterErrors } from "../../components/RegisterCard";
+import { ApiError } from "../../services/api";
+import { login, register } from "../../services/auth";
+import type { Session } from "../../services/auth";
 
 interface LoginPageProps {
-  onLoginSuccess: (user: User) => void;
+  onLoginSuccess: (session: Session) => void;
+  /** Aberto pelo QR de outro dispositivo: entra para aprovar, sem mostrar outro QR. */
+  approvingQr?: boolean;
+  /** Erro vindo de fora (ex.: servidor fora do ar ao restaurar a sessão). */
+  initialError?: string;
 }
 
-export function LoginPage({ onLoginSuccess }: LoginPageProps) {
-  const navigate = useNavigate();
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [authError, setAuthError] = useState<string>("");
+function errorMessage(err: unknown): string {
+  return err instanceof ApiError ? err.message : "Algo deu errado. Tente de novo.";
+}
+
+export function LoginPage({ onLoginSuccess, approvingQr = false, initialError = "" }: LoginPageProps) {
+  const [view, setView] = useState<"login" | "register">("login");
+  const [isLoading, setIsLoading] = useState(false);
+  const [authError, setAuthError] = useState(initialError);
+  const [registerErrors, setRegisterErrors] = useState<RegisterErrors>({});
 
   async function handleLogin({ email, password }: LoginCredentials) {
     setIsLoading(true);
     setAuthError("");
-
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-
-    if (email === "admin@discord.com" && password === "123456") {
-      onLoginSuccess({ email });
-      navigate(PATHS.ME, { replace: true });
-    } else {
-      setAuthError("Login ou senha inválidos.");
+    try {
+      onLoginSuccess(await login(email, password));
+    } catch (err) {
+      setAuthError(errorMessage(err));
+      setIsLoading(false);
     }
-
-    setIsLoading(false);
   }
 
-  function handleQrLogin({ email }: QrLoginUser) {
+  async function handleRegister(data: RegisterData) {
+    setIsLoading(true);
     setAuthError("");
-    onLoginSuccess({ email });
-    navigate(PATHS.ME, { replace: true });
+    setRegisterErrors({});
+    try {
+      onLoginSuccess(await register(data));
+    } catch (err) {
+      const fields = err instanceof ApiError ? err.fieldErrors : {};
+      const perField: RegisterErrors = {
+        email: fields.email?.[0],
+        username: fields.username?.[0],
+        password: fields.password?.[0],
+      };
+      if (Object.values(perField).some(Boolean)) setRegisterErrors(perField);
+      else setAuthError(errorMessage(err));
+      setIsLoading(false);
+    }
+  }
+
+  function switchView(next: "login" | "register") {
+    setAuthError("");
+    setRegisterErrors({});
+    setView(next);
   }
 
   return (
-    <main className="min-h-screen w-full bg-discord-blurple bg-[radial-gradient(ellipse_at_top_left,_#7983f5_0%,_#5865f2_45%,_#3c45a5_100%)] flex items-center justify-center p-4 font-sans">
-      <DiscordLoginCard
-        onSubmit={handleLogin}
-        isLoading={isLoading}
-        serverError={authError}
-        onForgotPassword={() => alert("Fluxo de recuperação de senha")}
-        onRegisterClick={() => alert("Fluxo de cadastro")}
-        onQrLogin={handleQrLogin}
-      />
+    <main className="min-h-screen w-full bg-discord-blurple bg-[radial-gradient(ellipse_at_top_left,_#7983f5_0%,_#5865f2_45%,_#3c45a5_100%)] flex flex-col items-center justify-center gap-4 p-4 font-sans">
+      {approvingQr && (
+        <p className="max-w-md text-center text-white font-medium">
+          Entre na sua conta neste dispositivo para aprovar o login pelo código QR.
+        </p>
+      )}
+      {view === "register" ? (
+        <RegisterCard
+          onSubmit={handleRegister}
+          isLoading={isLoading}
+          fieldErrors={registerErrors}
+          serverError={authError}
+          onLoginClick={() => switchView("login")}
+        />
+      ) : (
+        <DiscordLoginCard
+          onSubmit={handleLogin}
+          isLoading={isLoading}
+          serverError={authError}
+          onForgotPassword={() => alert("Recuperação de senha ainda não existe.")}
+          onRegisterClick={() => switchView("register")}
+          onQrLogin={approvingQr ? undefined : onLoginSuccess}
+        />
+      )}
     </main>
   );
 }

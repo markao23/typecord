@@ -51,11 +51,6 @@
 }
 
 #root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
   min-height: 100svh;
   display: flex;
   flex-direction: column;
@@ -66,6 +61,12 @@ body {
   margin: 0;
 }
 
+/*
+ * Estilos herdados do template do Vite. Ficam na camada `base` para que as
+ * classes do Tailwind (camada `utilities`) sempre ganhem deles; fora de uma
+ * camada eles venciam, e títulos como text-2xl saíam com 56px.
+ */
+@layer base {
 h1,
 h2 {
   font-family: var(--heading);
@@ -108,4 +109,5 @@ code {
   line-height: 135%;
   padding: 4px 8px;
   background: var(--code-bg);
+}
 }

@@ -13,7 +13,12 @@ import {
 } from "./modules/qr-login/qr-login.socket.js";
 import { MySqlUserRepository } from "./modules/users/mysql-user.repository.js";
 import type { UserRepository } from "./modules/users/user.repository.js";
-import { createSocketServer } from "./realtime/socket.js";
+import type { ChatRepository } from "./modules/chat/chat.repository.js";
+import { MySqlChatRepository } from "./modules/chat/mysql-chat.repository.js";
+import { ChatService } from "./modules/chat/chat.service.js";
+import { chatRoutes } from "./modules/chat/chat.routes.js";
+import { emitChatEvent } from "./modules/chat/chat.socket.js";
+import { createSocketServer, registerSocketAuth } from "./realtime/socket.js";
 
 export interface BuildAppOptions {
   logger?: boolean;
@@ -21,6 +26,8 @@ export interface BuildAppOptions {
   qrSessionTtlMs?: number;
   /** Padrão: MySQL. Os testes passam uma implementação em memória. */
   users?: UserRepository;
+  /** Padrão: MySQL. Os testes passam uma implementação em memória. */
+  chat?: ChatRepository;
   /** Padrão: ping no MySQL. */
   checkDatabase?: () => Promise<boolean>;
 }
@@ -52,6 +59,12 @@ export function buildApp(options: BuildAppOptions = {}) {
     ttlMs: options.qrSessionTtlMs,
   });
   registerQrLoginSocket(io, qrLogin);
+  registerSocketAuth(io, (token) => auth.resolveToken(token));
+
+  const chat = new ChatService({
+    repository: options.chat ?? new MySqlChatRepository(db),
+    emit: (event) => emitChatEvent(io, event),
+  });
 
   app.decorateRequest("user", null);
 
@@ -61,6 +74,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       api.register(healthRoutes, { checkDatabase: options.checkDatabase });
       api.register(authRoutes, { auth });
       api.register(qrLoginRoutes, { auth, qrLogin, frontendUrl: env.FRONTEND_URL });
+      api.register(chatRoutes, { auth, chat });
     },
     { prefix: "/api" },
   );
