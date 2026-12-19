@@ -2,7 +2,7 @@
 
 API HTTP (Fastify) e eventos em tempo real (Socket.IO) do typecord. Os dois rodam no **mesmo servidor e na mesma porta**.
 
-Os usuários ficam no **MySQL**, com a senha salva só como hash (scrypt). Tokens de sessão e sessões de QR ainda ficam em memória: reiniciar o servidor desloga todo mundo.
+Usuários, canais e mensagens do chat ficam no **MySQL**, com a senha salva só como hash (scrypt). Tokens de sessão e sessões de QR ainda ficam em memória: reiniciar o servidor desloga todo mundo.
 
 ## Como rodar
 
@@ -55,6 +55,10 @@ Todas ficam sob `/api`. Rotas marcadas com 🔒 exigem `Authorization: Bearer <t
 | `POST` | `/api/auth/qr/:id/scan` 🔒 | `204` · `404` inválida/expirada · `409` já lida por outro usuário |
 | `POST` | `/api/auth/qr/:id/approve` 🔒 | `204` · `404` · `409` se não foi lida por este usuário |
 | `POST` | `/api/auth/qr/:id/deny` 🔒 | `204` · `404` · `409` |
+| `GET` | `/api/chat/channels` 🔒 | `{ channels }` |
+| `POST` | `/api/chat/channels` 🔒 | `201 { channel }` · `400` nome inválido · `409` nome em uso |
+| `GET` | `/api/chat/channels/:id/messages` 🔒 | `{ messages }` · `404` canal não existe |
+| `POST` | `/api/chat/channels/:id/messages` 🔒 | `201 { message }` · `400` vazia/longa · `404` |
 
 ### Cadastro e login
 
@@ -84,6 +88,32 @@ A sessão vale 2 minutos para ser lida e mais 2 minutos para ser confirmada; ao 
 | servidor → cliente | `qr:denied` | — |
 | servidor → cliente | `qr:expired` | — |
 
+## Chat
+
+Canais de texto (como no Discord), com histórico no MySQL e mensagens em tempo real.
+
+- **Enviar** é por HTTP (`POST /api/chat/channels/:id/messages` com `{ content }`), que devolve erros claros (`400`, `404`). O texto vai de 1 a 2000 caracteres, sem espaços nas pontas.
+- **Receber** é pelo Socket.IO: conecte com o token de login, `io(url, { auth: { token } })`. Todo socket logado recebe as mensagens de todos os canais (o frontend usa isso para marcar canais não lidos). Socket sem token continua aceito, mas não recebe nada do chat (é o caso da tela de login com QR). Socket com token inválido é recusado com o erro `unauthorized`.
+- **Histórico**: `GET /api/chat/channels/:id/messages` devolve as 50 mensagens mais recentes em ordem cronológica. Para carregar as anteriores, passe `?before=<id da mais antiga>` (e `&limit=` de 1 a 100). O `id` das mensagens é sequencial.
+- **Canais**: o nome é normalizado como no Discord (`Jogos Online` → `jogos-online`): 1 a 32 caracteres, letras, números, `-` e `_`. A migration cria o canal `#geral`.
+
+Formato de uma mensagem:
+
+```json
+{
+  "id": "42",
+  "channelId": "6f1c…",
+  "content": "olá!",
+  "createdAt": "2026-12-18T13:40:30.739Z",
+  "author": { "id": "a1b2…", "username": "matheus" }
+}
+```
+
+| Direção | Evento | Payload |
+| --- | --- | --- |
+| servidor → cliente | `chat:message` | mensagem (formato acima) |
+| servidor → cliente | `chat:channel-created` | `{ id, name, createdAt }` |
+
 Os tipos ficam em `src/realtime/socket.ts`.
 
 ## Estrutura
@@ -100,6 +130,7 @@ src/
 ├── modules/
 │   ├── auth/                 # Cadastro, login, hash de senha, tokens, requireAuth
 │   ├── users/                # Repositório de usuários (MySQL)
+│   ├── chat/                 # Canais e mensagens: repositório, serviço, rotas e eventos
 │   └── qr-login/             # Sessões QR: serviço, rotas HTTP e eventos
-└── test/                     # Servidor de teste, cliente Socket.IO, usuários em memória
+└── test/                     # Servidor de teste, cliente Socket.IO, repositórios em memória
 ```

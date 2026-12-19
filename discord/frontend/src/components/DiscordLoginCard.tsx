@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { FormInput } from "./FromInput";
 import { QrLoginPanel } from "./QrLoginPanel";
-import type { QrLoginUser } from "../services/qrLogin";
+import type { Session } from "../services/auth";
 
 export interface LoginCredentials {
   email: string;
@@ -21,7 +21,7 @@ interface DiscordLoginCardProps {
   onForgotPassword?: () => void;
   onRegisterClick?: () => void;
   /** Quando informado, exibe o login por QR Code e é chamado ao confirmar. */
-  onQrLogin?: (user: QrLoginUser) => void;
+  onQrLogin?: (session: Session) => void;
 }
 
 export function DiscordLoginCard({
