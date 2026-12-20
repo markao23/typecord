@@ -1,10 +1,10 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useQrLogin } from "../hooks/useQrLogin";
 import type { QrLoginState } from "../hooks/useQrLogin";
-import type { QrLoginUser } from "../services/qrLogin";
+import type { Session } from "../services/auth";
 
 interface QrLoginPanelProps {
-  onApproved: (user: QrLoginUser) => void;
+  onApproved: (session: Session) => void;
 }
 
 const INACTIVE_MESSAGES: Record<
