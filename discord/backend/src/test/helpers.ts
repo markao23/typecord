@@ -5,6 +5,7 @@ import type {
   ClientToServerEvents,
   ServerToClientEvents,
 } from "../realtime/socket.js";
+import { InMemoryChatRepository } from "./in-memory-chat-repository.js";
 import { InMemoryUserRepository } from "./in-memory-user-repository.js";
 
 export type TestSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -21,9 +22,11 @@ export const TEST_USER = {
  */
 export async function startTestServer(options: BuildAppOptions = {}) {
   const users = new InMemoryUserRepository();
+  const chat = new InMemoryChatRepository();
   const app = buildApp({
     logger: false,
     users,
+    chat,
     checkDatabase: async () => true,
     ...options,
   });
@@ -62,8 +65,22 @@ export async function startTestServer(options: BuildAppOptions = {}) {
     return res.body.token as string;
   }
 
-  async function connectSocket(): Promise<TestSocket> {
-    const socket: TestSocket = connect(baseUrl, { transports: ["websocket"] });
+  /** Cadastra um usuário qualquer e devolve o token dele. */
+  async function registerUser(username: string) {
+    const res = await request("POST", "/api/auth/register", {
+      body: { username, email: `${username}@teste.com`, password: "senha-forte-123" },
+    });
+    if (res.status !== 201) throw new Error(`Cadastro falhou: ${res.status}`);
+    return res.body.token as string;
+  }
+
+  /** Conecta no Socket.IO; com `token`, como usuário logado. */
+  async function connectSocket(token?: string): Promise<TestSocket> {
+    const socket: TestSocket = connect(baseUrl, {
+      transports: ["websocket"],
+      auth: token === undefined ? {} : { token },
+      reconnection: false,
+    });
     sockets.push(socket);
     await new Promise<void>((resolve, reject) => {
       socket.once("connect", resolve);
@@ -77,7 +94,7 @@ export async function startTestServer(options: BuildAppOptions = {}) {
     await app.close();
   }
 
-  return { app, users, request, login, connectSocket, close };
+  return { app, users, chat, request, login, registerUser, connectSocket, close };
 }
 
 /** Resolve com o payload do próximo `event`, ou falha após `timeoutMs`. */

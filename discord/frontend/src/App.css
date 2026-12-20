@@ -6,6 +6,10 @@
   --color-discord-input: #1e1f22;
   --color-discord-hover: #35373c;
 
+  /** Chat */
+  --color-discord-selected: #404249;
+  --color-discord-composer: #383a40;
+
   /** Marca e Ações (CTA) */
   --color-discord-blurple: #5865f2;
   --color-discord-blurple-hover: #4752c4;

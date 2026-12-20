@@ -1,9 +1,12 @@
 import { NavLink, useParams } from "react-router-dom";
+import { Avatar } from "../../../components/chat/Avatar";
+import { useAuth } from "../../../hooks/useAuth";
 import { PATHS } from "../../../routes/paths";
 import { MOCK_DMS, MOCK_SERVERS, MOCK_SERVER_CHANNELS } from "../mockData";
 
 export function ChannelSidebar() {
   const { serverId } = useParams<{ serverId: string }>();
+  const { session, logout } = useAuth();
   const isDMMode = !serverId;
 
   const currentServer = MOCK_SERVERS.find((s) => s.id === serverId);
@@ -68,20 +71,21 @@ export function ChannelSidebar() {
       </nav>
       <footer className="flex h-[52px] items-center justify-between bg-discord-input/60 px-3">
         <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-full bg-discord-blurple" />
+          <Avatar username={session.user.username} size={32} />
           <div className="leading-tight">
             <p className="text-sm font-semibold text-discord-heading">
-              SeuUsuario
+              {session.user.username}
             </p>
             <p className="text-xs text-discord-muted">Online</p>
           </div>
         </div>
-        <NavLink
-          to={PATHS.LOGIN}
-          className="text-xs text-discord-danger hover:underline"
+        <button
+          type="button"
+          onClick={logout}
+          className="text-xs text-discord-danger hover:underline cursor-pointer"
         >
           Sair
-        </NavLink>
+        </button>
       </footer>
     </aside>
   );
