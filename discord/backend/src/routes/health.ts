@@ -10,7 +10,7 @@ export async function healthRoutes(
   app: FastifyInstance,
   { checkDatabase = checkDatabaseConnection }: HealthRoutesOptions = {},
 ) {
-  app.get("/health", async (_request, reply) => {
+  app.get("/api/health", async (_request, reply) => {
     const dbOk = await checkDatabase();
     const status = dbOk ? 200 : 503;
 
