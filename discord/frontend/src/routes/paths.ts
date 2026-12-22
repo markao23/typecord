@@ -4,6 +4,7 @@ export const DEFAULT_CHANNEL = 'geral';
 
 export const PATHS = {
     LOGIN: '/login',
+    REGISTER: '/register',
     CHANNELS: '/channels',
     ME: '/channels/@me',
     DM: (channelId: string) => `/channels/@me/${channelId}`,
