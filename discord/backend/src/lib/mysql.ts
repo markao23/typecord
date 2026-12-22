@@ -1,6 +1,10 @@
 import mysql from "mysql2/promise";
 import { env } from "../env.js";
 
+/** é variavel pra colocar o certificado no render */
+const sslConfig = process.env.DB_CA_CERT
+    ? { ca: process.env.DB_CA_CERT, rejectUnauthorized: true}
+    : { rejectUnauthorized: false };
 /**
  * Pool de conexoes com MySQL/ MariaDB
  * 
@@ -8,18 +12,19 @@ import { env } from "../env.js";
  *  * e fechar um handsnake TCP/SQL a cada query
  */
 export const db = mysql.createPool({
-   host: env.DB_HOST,
-   port: env.DB_PORT,
-   user: env.DB_USER,
-   password: env.DB_PASSWORD,
-   database: env.DB_NAME,
+   host: process.env.DB_HOST,
+   port: Number(process.env.DB_PORT),
+   user: process.env.DB_USER,
+   password: process.env.DB_PASSWORD,
+   database: process.env.DB_NAME,
+   ...(process.env.DB_SSL === "true" ? { ssl: sslConfig } : {}),
    connectionLimit: env.DB_CONNECTION_LIMIT,
 
    waitForConnections: true,
    queueLimit: 0,
    enableKeepAlive: true,
    keepAliveInitialDelay: 10_000,
-   timezone: "Z",
+   timezone: "Z"
 });
 
 /**
