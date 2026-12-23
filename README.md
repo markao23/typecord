@@ -15,10 +15,10 @@ Para manter o repositorio organizado e facil de navegar, a documentação técni
 
 | Documento | Descrição |
 | :--- | :--- |
-| **[Arquitetura do Sistema](/discord/docs/architecture.md)** | Estrutura do monorepo , modulos do backend, padrão Repository, HTTP (`/api`) + WebSocket (`/socket.io`). |
-| **[DevOps, Infra & Observabilidade](/discord/docs/devops.md)** | Containerização com Doker, deploy no render, MySQL gerenciado no Aiven (SSL/TLS) e monitoramento de logs com Axiom + Pino|
-| **[Guia de Contribuição, Commits & PRs](/discord/docs/contributing.md)** | Fluxo de branches, padrão Coventional commits, template de PRs e criterios de revisão |
-| **[Rodmap & Futuro do App](/discord/docs/rodmap.md)** | Funcionalidade atuais, proximos marcos (levesa, upload de aequivos fotos videos grandes gratuitos, blocos de codigo com execução direta no chat, e um diff nativo)
+| **[Arquitetura do Sistema](/docs/architecture.md)** | Estrutura do monorepo , modulos do backend, padrão Repository, HTTP (`/api`) + WebSocket (`/socket.io`). |
+| **[DevOps, Infra & Observabilidade](/docs/devops.md)** | Containerização com Doker, deploy no render, MySQL gerenciado no Aiven (SSL/TLS) e monitoramento de logs com Axiom + Pino|
+| **[Guia de Contribuição, Commits & PRs](/docs/contributing.md)** | Fluxo de branches, padrão Coventional commits, template de PRs e criterios de revisão |
+| **[Rodmap & Futuro do App](/docs/rodmap.md)** | Funcionalidade atuais, proximos marcos (levesa, upload de aequivos fotos videos grandes gratuitos, blocos de codigo com execução direta no chat, e um diff nativo)
 ---
 ## Stack Tecnológica
 
