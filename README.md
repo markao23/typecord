@@ -50,3 +50,29 @@ Para manter o repositorio organizado e facil de navegar, a documentação técni
 ```bash
 git clone https://github.com/markao23/typecord.git
 cd typecord
+```
+---
+
+## 🤝 Contribuição & Suporte
+
+Encontrou algum bug uma sugestão de melhoria? Sinta-se avontade pra abrir uma inssue ou enviar um pull request 
+
+* 🐛 **Repotar bug** [abrir inssue](https://github.com/markao23/typecord/issues/new)
+* 📖 **Documentação:** [acessar pasta `/docs`](./docs/)
+* 💡 **Sugestões:** [Iniciar Discussão](https://github.com/markao23/typecord/pulls)
+
+---
+
+<div align="center">
+    Desenvolvido por markus zimmermann, Matheus Yuri Silva, jrtarif-glitch
+
+[![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/markao23)    
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/markus-zimmermann-36b067329/)
+[![Email](https://img.shields.io/badge/Email-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:markuszimmermann3896@gmail.com)
+
+<br/>
+<sub>
+Distribuído sob a licença <strong>MIT</strong>. Veja o arquivo <a href="./LICENSE">LICENSE</a> para mais detalhes.<br/>
+  © 2026 markao23 — <a href="#top">⬆ Voltar ao topo</a>
+</sub>
+</div>
