@@ -5,7 +5,7 @@
 #   docker run --env-file .env -p 3333:3333 typecord-backend
 
 # ---- build: compila o TypeScript e separa as dependências de produção ----
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 
 COPY package*.json ./
@@ -20,7 +20,7 @@ RUN npm run build \
  && npm cache clean --force
 
 # ---- runtime: só o JavaScript compilado e as dependências de produção ----
-FROM node:24-alpine AS runtime
+FROM node:26-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 
