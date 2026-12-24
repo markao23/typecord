@@ -37,8 +37,25 @@ Só `DB_USER` e `DB_NAME` são obrigatórias; as outras têm valor padrão. A ú
 | `DB_PASSWORD` | vazio | Senha do banco | `typecord` |
 | `DB_NAME` | — | Nome do banco | `typecord` |
 | `DB_CONNECTION_LIMIT` | `10` | Tamanho do pool de conexões | |
+| `API_DOCS` | ligado, menos em produção | `true`/`false`: liga o Swagger em `/api/docs` | |
 
 Os testes (`npm test`) não usam o `.env`: `src/test/setup-env.ts` preenche o que o `env.ts` exige.
+
+## Swagger (testar as rotas no navegador)
+
+Com o backend rodando, abra **http://localhost:3333/api/docs** (ou `http://localhost:5173/api/docs`, pelo proxy do frontend). Lá ficam todas as rotas, com exemplos de corpo e de resposta, e o botão **Try it out** chama a rota de verdade.
+
+Para as rotas com cadeado: rode `POST /api/auth/register` (ou `login`), copie o `token`, clique em **Authorize** e cole. Os eventos do Socket.IO estão descritos no topo da página. O JSON da especificação (OpenAPI 3) fica em `/api/docs/json`, para importar no Postman ou Insomnia.
+
+A documentação sai dos mesmos schemas zod que validam as rotas (`fromZod` em `src/docs/openapi.ts`), e o `npm test` tem um **testador de rotas** (`src/docs/openapi.test.ts`) que:
+
+* falha se existir rota sem documentação (sem tag, resumo ou respostas);
+* chama todas as rotas documentadas com os exemplos do Swagger e confere que o status e o JSON de resposta batem com o que está documentado;
+* confere os erros documentados: `401` sem token e `400` com corpo vazio.
+
+Rota nova precisa de `schema` com `tags`, `summary` e `response`, senão o teste quebra.
+
+Em produção o Swagger fica desligado por padrão; para ligar, use `API_DOCS=true`.
 
 ## Rotas HTTP
 
@@ -126,6 +143,7 @@ src/
 ├── lib/mysql.ts              # Pool de conexões do MySQL
 ├── db/                       # Schema e `npm run db:migrate`
 ├── realtime/socket.ts        # Servidor Socket.IO e tipos dos eventos
+├── docs/                     # Swagger (OpenAPI) e o teste de contrato das rotas
 ├── routes/health.ts
 ├── modules/
 │   ├── auth/                 # Cadastro, login, hash de senha, tokens, requireAuth

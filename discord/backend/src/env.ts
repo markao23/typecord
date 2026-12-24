@@ -12,7 +12,10 @@ const envSchema = z.object({
   DB_USER: z.string().min(1, "DB_USER é obrigatorio"),
   DB_PASSWORD: z.string().default(""),
   DB_NAME: z.string().min(1, "DB_NAME é obrigatorio"),
-  DB_CONNECTION_LIMIT: z.coerce.number().int().positive().default(10)
+  DB_CONNECTION_LIMIT: z.coerce.number().int().positive().default(10),
+
+  /** Swagger em /api/docs. Padrão: ligado, menos em produção. */
+  API_DOCS: z.enum(["true", "false"]).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

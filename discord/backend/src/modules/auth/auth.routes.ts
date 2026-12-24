@@ -1,5 +1,15 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import {
+  BEARER,
+  TAGS,
+  errorSchema,
+  fieldErrorSchema,
+  fromZod,
+  sessionSchema,
+  unauthorized,
+  userSchema,
+} from "../../docs/openapi.js";
 import type { AuthService } from "./auth.service.js";
 import { bearerToken, requireAuth } from "./require-auth.js";
 
@@ -29,11 +39,25 @@ const TAKEN_MESSAGES = {
   username_taken: { field: "username", message: "Este nome de usuário já está em uso." },
 } as const;
 
+const EXAMPLE_USER = { username: "joao", email: "joao@exemplo.com", password: "senha-forte-123" };
+
 export const authRoutes: FastifyPluginAsync<{ auth: AuthService }> = async (
   app,
   { auth },
 ) => {
-  app.post("/auth/register", async (request, reply) => {
+  app.post("/auth/register", {
+    schema: {
+      tags: [TAGS.auth],
+      summary: "Criar conta",
+      description: "Cadastra o usuário e já devolve um token, como no Discord.",
+      body: fromZod(registerBody, EXAMPLE_USER),
+      response: {
+        201: sessionSchema,
+        400: { ...fieldErrorSchema, description: "Campos inválidos (veja `errors`)." },
+        409: { ...fieldErrorSchema, description: "E-mail ou nome de usuário já em uso." },
+      },
+    },
+  }, async (request, reply) => {
     const body = registerBody.safeParse(request.body);
     if (!body.success) {
       return reply.code(400).send({
@@ -54,7 +78,18 @@ export const authRoutes: FastifyPluginAsync<{ auth: AuthService }> = async (
       .send({ token: auth.issueToken(result.user.id), user: result.user });
   });
 
-  app.post("/auth/login", async (request, reply) => {
+  app.post("/auth/login", {
+    schema: {
+      tags: [TAGS.auth],
+      summary: "Entrar com e-mail e senha",
+      body: fromZod(loginBody, { email: EXAMPLE_USER.email, password: EXAMPLE_USER.password }),
+      response: {
+        200: sessionSchema,
+        400: { ...errorSchema, description: "Faltou e-mail ou senha." },
+        401: { ...errorSchema, description: "E-mail ou senha errados." },
+      },
+    },
+  }, async (request, reply) => {
     const body = loginBody.safeParse(request.body);
     if (!body.success) {
       return reply.code(400).send({ message: "Informe e-mail e senha." });
@@ -68,11 +103,35 @@ export const authRoutes: FastifyPluginAsync<{ auth: AuthService }> = async (
     return { token: auth.issueToken(user.id), user };
   });
 
-  app.get("/auth/me", { preHandler: requireAuth(auth) }, async (request) => {
+  app.get("/auth/me", {
+    preHandler: requireAuth(auth),
+    schema: {
+      tags: [TAGS.auth],
+      summary: "Usuário logado",
+      description: "Usado para restaurar a sessão salva no navegador.",
+      security: BEARER,
+      response: {
+        200: { type: "object", required: ["user"], properties: { user: userSchema } },
+        401: unauthorized,
+      },
+    },
+  }, async (request) => {
     return { user: request.user };
   });
 
-  app.post("/auth/logout", { preHandler: requireAuth(auth) }, async (request, reply) => {
+  app.post("/auth/logout", {
+    preHandler: requireAuth(auth),
+    schema: {
+      tags: [TAGS.auth],
+      summary: "Sair",
+      description: "Invalida o token usado na chamada.",
+      security: BEARER,
+      response: {
+        204: { type: "null", description: "Token invalidado." },
+        401: unauthorized,
+      },
+    },
+  }, async (request, reply) => {
     auth.revokeToken(bearerToken(request)!);
     return reply.code(204).send();
   });

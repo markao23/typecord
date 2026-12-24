@@ -1,8 +1,18 @@
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifySchema } from "fastify";
 import { z } from "zod";
 import type { AuthService } from "../auth/auth.service.js";
 import { requireAuth } from "../auth/require-auth.js";
 import type { ChatService } from "./chat.service.js";
+import {
+  BEARER,
+  TAGS,
+  channelSchema,
+  errorSchema,
+  fieldErrorSchema,
+  fromZod,
+  messageSchema,
+  unauthorized,
+} from "../../docs/openapi.js";
 
 export const MESSAGE_MAX_LENGTH = 2000;
 const HISTORY_DEFAULT = 50;
@@ -41,15 +51,54 @@ const messageBody = z.object({
 
 const CHANNEL_NOT_FOUND = { message: "Canal não encontrado." };
 
+const channelIdParam = {
+  type: "object",
+  required: ["id"],
+  properties: { id: { type: "string", format: "uuid", description: "`id` do canal" } },
+};
+const notFound = { ...errorSchema, description: "Canal não encontrado." };
+
+/** Documentação comum: todas as rotas do chat exigem login. */
+const doc = (
+  schema: Record<string, unknown> & { response: Record<number, unknown> },
+): { schema: FastifySchema } => ({
+  schema: {
+    tags: [TAGS.chat],
+    security: BEARER,
+    ...schema,
+    response: { ...schema.response, 401: unauthorized },
+  },
+});
+
 export const chatRoutes: FastifyPluginAsync<{ auth: AuthService; chat: ChatService }> = async (
   app,
   { auth, chat },
 ) => {
   app.addHook("preHandler", requireAuth(auth));
 
-  app.get("/chat/channels", async () => ({ channels: await chat.listChannels() }));
+  app.get("/chat/channels", doc({
+    summary: "Listar canais",
+    response: {
+      200: {
+        type: "object",
+        required: ["channels"],
+        properties: { channels: { type: "array", items: channelSchema } },
+      },
+    },
+  }), async () => ({ channels: await chat.listChannels() }));
 
-  app.post("/chat/channels", async (request, reply) => {
+  app.post("/chat/channels", doc({
+    summary: "Criar canal",
+    description:
+      "O nome vira minúsculo e espaços viram hífen (\"Jogos Online\" → `jogos-online`). " +
+      "Todos os conectados recebem `chat:channel-created`.",
+    body: fromZod(channelBody, { name: "jogos" }),
+    response: {
+      201: { type: "object", required: ["channel"], properties: { channel: channelSchema } },
+      400: { ...fieldErrorSchema, description: "Nome inválido." },
+      409: { ...errorSchema, description: "Já existe um canal com esse nome." },
+    },
+  }), async (request, reply) => {
     const body = channelBody.safeParse(request.body);
     if (!body.success) {
       return reply.code(400).send({
@@ -65,7 +114,23 @@ export const chatRoutes: FastifyPluginAsync<{ auth: AuthService; chat: ChatServi
     return reply.code(201).send({ channel: result.channel });
   });
 
-  app.get("/chat/channels/:id/messages", async (request, reply) => {
+  app.get("/chat/channels/:id/messages", doc({
+    summary: "Histórico do canal",
+    description:
+      "Mensagens em ordem cronológica, as mais recentes primeiro na paginação: " +
+      "para buscar as anteriores, passe em `before` o `id` da mais antiga que você já tem.",
+    params: channelIdParam,
+    querystring: fromZod(historyQuery),
+    response: {
+      200: {
+        type: "object",
+        required: ["messages"],
+        properties: { messages: { type: "array", items: messageSchema } },
+      },
+      400: { ...errorSchema, description: "`before` ou `limit` inválidos." },
+      404: notFound,
+    },
+  }), async (request, reply) => {
     const params = channelParams.safeParse(request.params);
     const query = historyQuery.safeParse(request.query);
     if (!params.success) return reply.code(404).send(CHANNEL_NOT_FOUND);
@@ -76,7 +141,17 @@ export const chatRoutes: FastifyPluginAsync<{ auth: AuthService; chat: ChatServi
     return { messages };
   });
 
-  app.post("/chat/channels/:id/messages", async (request, reply) => {
+  app.post("/chat/channels/:id/messages", doc({
+    summary: "Enviar mensagem",
+    description: "Todos os conectados recebem `chat:message`.",
+    params: channelIdParam,
+    body: fromZod(messageBody, { content: "Olá, pessoal!" }),
+    response: {
+      201: { type: "object", required: ["message"], properties: { message: messageSchema } },
+      400: { ...errorSchema, description: "Mensagem vazia ou longa demais." },
+      404: notFound,
+    },
+  }), async (request, reply) => {
     const params = channelParams.safeParse(request.params);
     if (!params.success) return reply.code(404).send(CHANNEL_NOT_FOUND);
 
