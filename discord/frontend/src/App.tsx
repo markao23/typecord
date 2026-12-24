@@ -11,9 +11,10 @@ import { RootLayout } from "./layouts/RootLayout";
 import { DEFAULT_CHANNEL, PATHS, TYPECORD_SERVER_ID } from "./routes/paths";
 import { ApiError } from "./services/api";
 import { fetchCurrentUser, loadToken, logout, saveToken } from "./services/auth";
-import type { Session } from "./services/auth";
+import type { Session, User } from "./services/auth";
 import { QR_URL_PARAM } from "./services/qrLogin";
 import "./App.css";
+import { RegisterPage } from "./features/auth/RegisterPage";
 
 type AuthState =
   | { status: "loading" }
@@ -26,12 +27,17 @@ function readQrParam(): string | null {
 
 const BACKGROUND =
   "min-h-screen w-full bg-discord-blurple bg-[radial-gradient(ellipse_at_top_left,_#7983f5_0%,_#5865f2_45%,_#3c45a5_100%)] flex items-center justify-center p-4 font-sans";
+const USER_STORAGE_KEY = "@discord-clone:user"
 
 export function App() {
   // Com um token salvo, começa "carregando" até confirmar com o servidor.
   const [auth, setAuth] = useState<AuthState>(() =>
     loadToken() ? { status: "loading" } : { status: "anonymous" },
   );
+  const [user, setUser] = useState< User | null>(() => {
+    const saved = localStorage.getItem(USER_STORAGE_KEY);
+    return saved ? (JSON.parse(saved) as User) : null;
+  })
   /** Aberto pelo QR de outro dispositivo: `/?qr=<id>`. */
   const [qrSessionId, setQrSessionId] = useState<string | null>(readQrParam);
   const [restoreError, setRestoreError] = useState("");
@@ -66,6 +72,11 @@ export function App() {
     if (auth.status === "authenticated") void logout(auth.session.token);
     saveToken(null);
     setAuth({ status: "anonymous" });
+  }
+
+  function handleLoginSucess(loggedUser: User) {
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(loggedUser));
+    setUser(loggedUser);
   }
 
   function leaveQrApproval() {
@@ -108,6 +119,17 @@ export function App() {
             )
           }
         />
+
+        <Route 
+          path={PATHS.REGISTER}
+          element={
+            user ? (
+              <Navigate to={PATHS.ME} replace /> 
+            ) : (
+              <RegisterPage onRegisterSuccess={handleLoginSucess} />
+            )
+          }
+        />Não é possível encontrar o nome 'user'.
 
         <Route
           path={PATHS.CHANNELS}
