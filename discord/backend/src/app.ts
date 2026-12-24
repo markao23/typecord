@@ -32,6 +32,40 @@ export interface BuildAppOptions {
   checkDatabase?: () => Promise<boolean>;
 }
 
+/** 
+ * implementação do capturador de logs 
+ */
+function buildLoggerConfig(explicitLogger?: boolean) {
+  if (explicitLogger !== undefined) return explicitLogger;
+
+  const axiomToken = process.env.AXIOM_TOKEN;
+  const axiomDataset = process.env.AXIOM_DATASET;
+
+  if (axiomToken && axiomDataset) {
+    return {
+      level: "info",
+      transport: {
+        targets: [
+          {
+            target: "@axiomhq/pino",
+            options: {
+              dataset: axiomDataset,
+              token: axiomToken
+            },
+            level: "info",
+          },
+          {
+            target: "pino/file",
+            options: { destination: 1 },
+            level: "info",
+          }
+        ]
+      }
+    }
+  }
+  return env.NODE_ENV === 'development';
+}
+
 export function buildApp(options: BuildAppOptions = {}) {
   const app = Fastify({
     logger: {
