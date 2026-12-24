@@ -1,7 +1,9 @@
 /**
- * Chamadas HTTP ao backend. Em desenvolvimento o Vite repassa `/api` para ele
- * (ver vite.config.ts), então todas as URLs são relativas.
+ * Chamadas HTTP ao backend.
+ * - Em desenvolvimento (npm run dev): VITE_API_URL fica vazio e o Vite repassa `/api` pelo proxy.
+ * - Em produção (Cloudflare): VITE_API_URL aponta para o backend no Render.
  */
+const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   readonly status: number;
@@ -20,7 +22,7 @@ export class ApiError extends Error {
 }
 
 interface RequestOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   token?: string | null;
 }
@@ -35,7 +37,7 @@ export async function apiRequest<T>(
 
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`${API_BASE_URL}/api${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
