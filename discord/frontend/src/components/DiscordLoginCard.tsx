@@ -31,7 +31,6 @@ export function DiscordLoginCard({
   isLoading = false,
   serverError = "",
   onForgotPassword,
-  onRegisterClick,
   onQrLogin,
 }: DiscordLoginCardProps) {
   const [email, setEmail] = useState<string>("");
