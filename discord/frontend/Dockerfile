@@ -6,7 +6,7 @@
 # Sem VITE_API_URL, o site chama /api e /socket.io no próprio domínio.
 
 # ---- build ----
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 
 COPY package*.json ./
