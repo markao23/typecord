@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { FormInput } from "./FromInput";
 import { QrLoginPanel } from "./QrLoginPanel";
 import type { Session } from "../services/auth";
+import { Link } from "react-router-dom";
+import { PATHS } from "../routes/paths";
 
 export interface LoginCredentials {
   email: string;
@@ -113,13 +115,12 @@ export function DiscordLoginCard({
 
           <p className="text-sm text-discord-muted -mt-2">
             Precisando de uma conta?{" "}
-            <button
-              type="button"
-              onClick={onRegisterClick}
+            <Link
+              to={PATHS.REGISTER}
               className="text-discord-link hover:underline font-medium cursor-pointer"
             >
               Registre-se
-            </button>
+            </Link>
           </p>
         </form>
       </div>
