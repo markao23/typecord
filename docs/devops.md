@@ -299,6 +299,7 @@ Formato: **sintoma → diagnóstico → ação**. Depois de resolver, registre o
 3. TLS: `DB_SSL=true` e `DB_CA_CERT` com o certificado atual da Aiven.
 4. Rede: se a Aiven tiver lista de IPs permitidos, os IPs de saída do Render precisam estar nela.
 5. Teste direto: `mysql -h <host> -P <porta> -u <user> -p --ssl-mode=REQUIRED`.
+6. Erro `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` nos logs: o MySQL 8 pede a chave RSA para autenticar sem TLS. Ligue `DB_SSL=true`.
 
 ### 8.2 Deploy falha no health check
 

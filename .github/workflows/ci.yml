@@ -79,10 +79,12 @@ jobs:
           --health-cmd="mysqladmin ping -h 127.0.0.1"
           --health-interval=5s --health-timeout=3s --health-retries=30
     env:
+      # DB_SSL=true como em produção: sem TLS, o MySQL 8.4 recusa o primeiro login
+      # de um usuário novo (caching_sha2_password / PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED).
       API_ENV: >-
         -e NODE_ENV=production -e DB_HOST=127.0.0.1 -e DB_PORT=3306
         -e DB_USER=typecord -e DB_PASSWORD=typecord -e DB_NAME=typecord
-        -e FRONTEND_URL=http://localhost:8080
+        -e DB_SSL=true -e FRONTEND_URL=http://localhost:8080
     steps:
       - uses: actions/checkout@v7
 
