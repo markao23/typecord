@@ -3,7 +3,7 @@
  * - Em desenvolvimento (npm run dev): VITE_API_URL fica vazio e o Vite repassa `/api` pelo proxy.
  * - Em produção (Cloudflare): VITE_API_URL aponta para o backend no Render.
  */
-const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+export const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   readonly status: number;

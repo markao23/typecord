@@ -1,0 +1,30 @@
+# PRs semanais com atualizações de dependências (agrupadas para não lotar a fila).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /discord/backend
+    schedule:
+      interval: weekly
+    groups:
+      backend:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /discord/frontend
+    schedule:
+      interval: weekly
+    groups:
+      frontend:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: docker
+    directories: [/discord/backend, /discord/frontend]
+    schedule:
+      interval: monthly
