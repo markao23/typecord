@@ -6,6 +6,8 @@ import type { RegisterData, RegisterErrors } from "../../components/RegisterCard
 import { ApiError } from "../../services/api";
 import { login, register } from "../../services/auth";
 import type { Session } from "../../services/auth";
+import { useNavigate } from "react-router-dom";
+import { PATHS } from "../../routes/paths";
 
 interface LoginPageProps {
   onLoginSuccess: (session: Session) => void;
@@ -13,6 +15,12 @@ interface LoginPageProps {
   approvingQr?: boolean;
   /** Erro vindo de fora (ex.: servidor fora do ar ao restaurar a sessão). */
   initialError?: string;
+}
+
+export interface User {
+  email: string;
+  username: string;
+  id: string;
 }
 
 function errorMessage(err: unknown): string {
@@ -24,6 +32,7 @@ export function LoginPage({ onLoginSuccess, approvingQr = false, initialError = 
   const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState(initialError);
   const [registerErrors, setRegisterErrors] = useState<RegisterErrors>({});
+  const navigate = useNavigate();
 
   async function handleLogin({ email, password }: LoginCredentials) {
     setIsLoading(true);
@@ -59,6 +68,9 @@ export function LoginPage({ onLoginSuccess, approvingQr = false, initialError = 
     setAuthError("");
     setRegisterErrors({});
     setView(next);
+
+    const target = next === "register" ? PATHS.REGISTER : PATHS.LOGIN;
+    navigate(target);
   }
 
   return (
@@ -82,7 +94,7 @@ export function LoginPage({ onLoginSuccess, approvingQr = false, initialError = 
           isLoading={isLoading}
           serverError={authError}
           onForgotPassword={() => alert("Recuperação de senha ainda não existe.")}
-          onRegisterClick={() => switchView("register")}
+          onRegisterClick={() => navigate(PATHS.REGISTER)}
           onQrLogin={approvingQr ? undefined : onLoginSuccess}
         />
       )}
