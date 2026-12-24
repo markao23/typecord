@@ -30,7 +30,7 @@ Este documento define a arquitetura de produção, os padrões de containerizaç
               HTTPS (site)        HTTPS (/api) + WSS (/socket.io)
                        ▼                 ▼
         ┌──────────────────────┐   ┌───────────────────────────────────┐
-        │ Cloudflare           │   │ Render (borda: TLS, proxy)        │
+        │ Cloudflare Workers   │   │ Render (borda: TLS, proxy)        │
         │ site estático (Vite) │   │ typecord-h907.onrender.com        │
         │ VITE_API_URL ───────────▶│ ┌─────────────┐ ┌─────────────┐   │
         └──────────────────────┘   │ │ Fastify API │ │  Socket.IO  │   │
@@ -69,7 +69,7 @@ Quando o volume de conexões simultâneas passar do limite de uma instância, a 
 | --- | --- | --- | --- |
 | Desenvolvimento | `npm run dev` (Vite, porta 5173) | `npm run dev` (porta 3333) | MySQL do `docker-compose.yml` |
 | CI | build e imagem Docker | testes em memória + imagem Docker | MySQL temporário (service do GitHub Actions) |
-| Produção | Cloudflare | Render | Aiven |
+| Produção | Cloudflare Workers | Render | Aiven |
 
 Nenhum `.env` vai para o Git (nem exemplo). Em produção, as variáveis ficam no painel de cada serviço.
 
@@ -179,7 +179,7 @@ Assim, nada entra na `main` (e, portanto, em produção) sem passar pela CI.
 ## 5. CD: deploy e rollback
 
 ```text
-[Merge na main] ──▶ Render (backend)                    ──▶ Cloudflare (site)
+[Merge na main] ──▶ Render (backend)                    ──▶ Cloudflare Workers (site)
                      ├─ docker build (Dockerfile)            ├─ npm run build (VITE_API_URL)
                      ├─ migration (node dist/db/migrate.js)  └─ publica dist/
                      ├─ health check /api/health = 200
@@ -201,20 +201,24 @@ Assim, nada entra na `main` (e, portanto, em produção) sem passar pela CI.
 * **Migrations:** o schema é idempotente (`CREATE TABLE IF NOT EXISTS`, `INSERT IGNORE`), então rodar a cada deploy é seguro. O *pre-deploy command* só existe nos planos pagos do Render. No plano gratuito, use como *Docker command*: `sh -c "node dist/db/migrate.js && exec node dist/server.js"`. O `exec` mantém o SIGTERM chegando ao Node.
 * **Zero downtime:** o Render só manda tráfego para o container novo depois que `GET /api/health` responde `200`, o que confirma que o Fastify subiu e o MySQL respondeu ao ping. Se o health check falhar, o container antigo continua no ar.
 
-### Cloudflare (site): configuração
+### Cloudflare Workers (site): configuração
+
+O site é publicado pelo **Workers Builds** (integração do Cloudflare com o GitHub, check `Workers Builds: typecord` nos PRs). A configuração fica no painel do Cloudflare, em *Workers → typecord → Settings → Build*:
 
 | Campo | Valor |
 | --- | --- |
 | Root directory | `discord/frontend` |
 | Build command | `npm run build` |
-| Output directory | `dist` |
 | Variável de build | `VITE_API_URL=https://typecord-h907.onrender.com` |
+| Assets | pasta `dist`, com `not_found_handling = "single-page-application"` |
 
-Sem um `404.html` na raiz, o Cloudflare trata o projeto como SPA e devolve o `index.html` nas rotas do React Router.
+O `not_found_handling = "single-page-application"` faz o Worker devolver o `index.html` em rotas do React Router (`/login`, `/channels/...`). Sem ele, recarregar a página numa dessas rotas dá 404.
+
+⚠️ O build do Cloudflare **falha em todo PR** (inclusive no #32) e passa na `main`. O motivo só aparece no log do painel do Cloudflare. Provavelmente é a configuração de builds de branches que não são a de produção (*non-production branch builds*).
 
 ### Rollback
 
-1. **Mais rápido:** no Render, *Events → deploy anterior → Rollback*. No Cloudflare, *Deployments → deploy anterior → Rollback*.
+1. **Mais rápido:** no Render, *Events → deploy anterior → Rollback*. No Cloudflare, *Workers → typecord → Deployments → versão anterior → Rollback*.
 2. **Definitivo:** `git revert <commit>` num PR. A CI valida e o merge faz o deploy da versão corrigida.
 
 As migrations só adicionam (nunca removem colunas ou tabelas), então voltar o código não exige voltar o banco.
@@ -309,7 +313,7 @@ Formato: **sintoma → diagnóstico → ação**. Depois de resolver, registre o
 ### 8.3 Chat não atualiza em tempo real em produção (precisa recarregar a página)
 
 1. No navegador, abra *DevTools → Network → WS*: o Socket.IO conecta em `wss://<backend>/socket.io`?
-2. Se tentar conectar no domínio do site: o `VITE_API_URL` não estava definido no **build** do Cloudflare. Defina e refaça o build.
+2. Se tentar conectar no domínio do site: o `VITE_API_URL` não estava definido no **build** do Cloudflare Workers. Defina e refaça o build.
 3. Se aparecer erro de CORS: `FRONTEND_URL` no Render precisa ser exatamente a origem do site (com `https://`, sem barra no final).
 4. Se o erro for `unauthorized`: o token não vale mais (ver 8.4).
 
@@ -340,3 +344,4 @@ Em ordem de prioridade:
 5. **`DB_CA_CERT` obrigatório quando `DB_SSL=true`**, para validar o certificado do banco.
 6. **Monitor externo de uptime + alertas** (seção 7).
 7. **Redis Adapter do Socket.IO** quando for preciso escalar horizontalmente (depende do item 1).
+8. **Build do Cloudflare falhando nos PRs** (seção 5). Ver o log no painel e corrigir, para o check ficar verde e servir de preview.
