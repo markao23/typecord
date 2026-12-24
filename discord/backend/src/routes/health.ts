@@ -1,25 +1,24 @@
-import type { FastifyInstance } from "fastify";
-import { checkDatabaseConnection } from "../lib/mysql.js"
+import type { FastifyInstance } from 'fastify';
+import { checkDatabaseConnection } from "../lib/mysql.js";
 
-interface HealthRoutesOptions {
-  /** Checagem do banco; os testes trocam por uma que não precisa de MySQL. */
+interface HealthRoutesProps {
   checkDatabase?: () => Promise<boolean>;
-}
+};
 
-export async function healthRoutes(
+export async function healthRoute(
   app: FastifyInstance,
-  { checkDatabase = checkDatabaseConnection }: HealthRoutesOptions = {},
+  { checkDatabase = checkDatabaseConnection } : HealthRoutesProps = {},
 ) {
-  app.get("api/health", async (_request, reply) => {
+  app.get("/health", async (_request, reply) => {
     const dbOk = await checkDatabase();
     const status = dbOk ? 200 : 503;
 
     return reply.status(status).send({
       status,
-      services: {
+      service: {
         database: dbOk ? "up" : "down",
       },
-      uptime: process.uptime(),
+      uptime: process.uptime,
       timestamp: new Date().toISOString(),
     });
   });

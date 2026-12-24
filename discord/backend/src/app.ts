@@ -2,7 +2,7 @@ import Fastify, { type FastifyError } from "fastify";
 import cors from "@fastify/cors";
 import { env } from "./env.js";
 import { db } from "./lib/mysql.js";
-import { healthRoutes } from "./routes/health.js";
+import { healthRoute } from "./routes/health.js";
 import { AuthService } from "./modules/auth/auth.service.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
 import { QrLoginService } from "./modules/qr-login/qr-login.service.js";
@@ -68,7 +68,43 @@ function buildLoggerConfig(explicitLogger?: boolean) {
 
 export function buildApp(options: BuildAppOptions = {}) {
   const app = Fastify({
-    logger: buildLoggerConfig(options.logger),
+    logger: {
+      level: process.env.LOG_LEVEL || 'info',
+      transport: 
+        process.env.AXIOM_TOKEN && process.env.AXIOM_DATASET
+          ? {
+            targets: [
+              {
+                target: '@axiomhq/pino',
+                options: {
+                  dataset: process.env.AXIOM_DATASET,
+                  token: process.env.AXIOM_TOKEN
+                },
+              },
+              {
+                target: 'pino/file',
+                options: { destination: 1 },
+              },
+            ]
+          } 
+          : undefined,
+      serializers: {
+        req(request) {
+          return {
+            method: request.method,
+            url: request.url,
+            hostname: request.hostname,
+            remoteAddress: request.ip,
+            origin: request.headers.origin,
+          };
+        },
+        res(res) {
+            return {
+              statusCode: res.statusCode
+            }
+        },
+      }
+    },
   });
 
   app.register(cors, {
@@ -105,13 +141,31 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Todas as rotas HTTP ficam sob /api (o Socket.IO continua em /socket.io).
   app.register(
     async (api) => {
-      api.register(healthRoutes, { checkDatabase: options.checkDatabase });
+      api.register(healthRoute, { checkDatabase: options.checkDatabase });
       api.register(authRoutes, { auth });
       api.register(qrLoginRoutes, { auth, qrLogin, frontendUrl: env.FRONTEND_URL });
       api.register(chatRoutes, { auth, chat });
     },
     { prefix: "/api" },
   );
+
+  app.setNotFoundHandler((request, reply) => {
+    request.log.warn(
+      {
+        event: "route_not_found",
+        methods: request.method,
+        url: request.url,
+        query: request.query,
+        origin: request.headers.origin,
+      },
+      `Rota não encontrada ${request.method} ${request.url}`,
+    );
+
+    return reply.status(404).send({
+      error: "Not Found",
+      message: `A rota ${request.method} ${request.url} não existe nesta api`,
+    })
+  });
 
   app.addHook("preClose", async () => {
     qrLogin.dispose();
