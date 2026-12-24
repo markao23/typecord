@@ -19,6 +19,7 @@ import { ChatService } from "./modules/chat/chat.service.js";
 import { chatRoutes } from "./modules/chat/chat.routes.js";
 import { emitChatEvent } from "./modules/chat/chat.socket.js";
 import { createSocketServer, registerSocketAuth } from "./realtime/socket.js";
+import { registerDocs } from "./docs/openapi.js";
 
 export interface BuildAppOptions {
   logger?: boolean;
@@ -30,6 +31,8 @@ export interface BuildAppOptions {
   chat?: ChatRepository;
   /** Padrão: ping no MySQL. */
   checkDatabase?: () => Promise<boolean>;
+  /** Swagger em /api/docs. Padrão: `API_DOCS`, ou ligado fora de produção. */
+  docs?: boolean;
 }
 
 /** 
@@ -112,6 +115,16 @@ export function buildApp(options: BuildAppOptions = {}) {
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     credentials: true,
   });
+
+  // Os `schema` das rotas são só documentação (Swagger). A validação continua nos
+  // schemas zod dentro de cada rota, com as mensagens de erro em português, e as
+  // respostas saem como o handler mandou (o teste de contrato confere com a doc).
+  app.setValidatorCompiler(() => () => true);
+  app.setSerializerCompiler(() => (data) => JSON.stringify(data));
+
+  const docsEnabled =
+    options.docs ?? (env.API_DOCS ? env.API_DOCS === "true" : env.NODE_ENV !== "production");
+  if (docsEnabled) registerDocs(app);
 
   // Erros inesperados (ex.: banco fora do ar) não expõem detalhes ao cliente.
   app.setErrorHandler<FastifyError>((error, request, reply) => {
