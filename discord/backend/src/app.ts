@@ -1,4 +1,4 @@
-import Fastify, { type FastifyError } from "fastify";
+import Fastify, { type FastifyError, type FastifyServerOptions } from "fastify";
 import cors from "@fastify/cors";
 import { env } from "./env.js";
 import { db } from "./lib/mysql.js";
@@ -35,80 +35,48 @@ export interface BuildAppOptions {
   docs?: boolean;
 }
 
-/** 
- * implementação do capturador de logs 
+/**
+ * Logs do Fastify (Pino), em JSON.
+ * - Com AXIOM_TOKEN e AXIOM_DATASET: vão para o Axiom e para o stdout (painel do Render).
+ * - `logger: false` desliga (usado nos testes).
+ * Os serializers só registram dados não sensíveis: nunca headers (Authorization) nem corpo.
  */
-function buildLoggerConfig(explicitLogger?: boolean) {
-  if (explicitLogger !== undefined) return explicitLogger;
+function buildLoggerConfig(enabled = true): FastifyServerOptions["logger"] {
+  if (!enabled) return false;
 
   const axiomToken = process.env.AXIOM_TOKEN;
   const axiomDataset = process.env.AXIOM_DATASET;
 
-  if (axiomToken && axiomDataset) {
-    return {
-      level: "info",
-      transport: {
-        targets: [
-          {
-            target: "@axiomhq/pino",
-            options: {
-              dataset: axiomDataset,
-              token: axiomToken
-            },
-            level: "info",
-          },
-          {
-            target: "pino/file",
-            options: { destination: 1 },
-            level: "info",
+  return {
+    level: process.env.LOG_LEVEL || "info",
+    transport:
+      axiomToken && axiomDataset
+        ? {
+            targets: [
+              { target: "@axiomhq/pino", options: { dataset: axiomDataset, token: axiomToken } },
+              { target: "pino/file", options: { destination: 1 } },
+            ],
           }
-        ]
-      }
-    }
-  }
-  return env.NODE_ENV === 'development';
+        : undefined,
+    serializers: {
+      req(request) {
+        return {
+          method: request.method,
+          url: request.url,
+          hostname: request.hostname,
+          remoteAddress: request.ip,
+          origin: request.headers.origin,
+        };
+      },
+      res(res) {
+        return { statusCode: res.statusCode };
+      },
+    },
+  };
 }
 
 export function buildApp(options: BuildAppOptions = {}) {
-  const app = Fastify({
-    logger: {
-      level: process.env.LOG_LEVEL || 'info',
-      transport: 
-        process.env.AXIOM_TOKEN && process.env.AXIOM_DATASET
-          ? {
-            targets: [
-              {
-                target: '@axiomhq/pino',
-                options: {
-                  dataset: process.env.AXIOM_DATASET,
-                  token: process.env.AXIOM_TOKEN
-                },
-              },
-              {
-                target: 'pino/file',
-                options: { destination: 1 },
-              },
-            ]
-          } 
-          : undefined,
-      serializers: {
-        req(request) {
-          return {
-            method: request.method,
-            url: request.url,
-            hostname: request.hostname,
-            remoteAddress: request.ip,
-            origin: request.headers.origin,
-          };
-        },
-        res(res) {
-            return {
-              statusCode: res.statusCode
-            }
-        },
-      }
-    },
-  });
+  const app = Fastify({ logger: buildLoggerConfig(options.logger) });
 
   app.register(cors, {
     origin: env.FRONTEND_URL,

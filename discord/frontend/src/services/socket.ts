@@ -1,4 +1,5 @@
 import { io, type Socket } from "socket.io-client";
+import { API_BASE_URL } from "./api";
 import type { User } from "./auth";
 import type { Channel, ChatMessage } from "./chat";
 
@@ -22,9 +23,11 @@ export interface ClientToServerEvents {
 export type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 /**
- * Conecta no Socket.IO do backend (mesmo endereço do site, via proxy do Vite).
- * Com `token`, a conexão é de um usuário logado e recebe o chat.
+ * Conecta no Socket.IO do backend. Com `token`, a conexão é de um usuário logado
+ * e recebe o chat.
+ * - Em desenvolvimento: mesmo endereço do site (o Vite repassa pelo proxy).
+ * - Em produção: o backend do `VITE_API_URL` (o site e a API ficam em domínios diferentes).
  */
 export function connectSocket(token?: string): AppSocket {
-  return io({ auth: token ? { token } : {} });
+  return io(API_BASE_URL || undefined, { auth: token ? { token } : {} });
 }

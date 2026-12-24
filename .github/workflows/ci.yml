@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Um push novo no mesmo PR cancela a execução anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  backend:
+    name: Backend (tipos, testes, build, audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: discord/backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Tipos
+        run: npm run typecheck
+      - name: Testes (inclui o testador de rotas)
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Auditoria de segurança (dependências de produção)
+        run: npm audit --omit=dev --audit-level=high
+
+  frontend:
+    name: Frontend (lint, build, audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: discord/frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Build (tipos + Vite)
+        run: npm run build
+      - name: Auditoria de segurança (dependências de produção)
+        run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Docker (imagens de produção)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: typecord
+          MYSQL_USER: typecord
+          MYSQL_PASSWORD: typecord
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=3s --health-retries=30
+    env:
+      API_ENV: >-
+        -e NODE_ENV=production -e DB_HOST=127.0.0.1 -e DB_PORT=3306
+        -e DB_USER=typecord -e DB_PASSWORD=typecord -e DB_NAME=typecord
+        -e FRONTEND_URL=http://localhost:8080
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build da imagem do backend
+        run: docker build -t typecord-backend discord/backend
+
+      - name: Migration com a imagem de produção
+        run: docker run --rm --network host $API_ENV typecord-backend node dist/db/migrate.js
+
+      - name: Subir o backend e esperar o health check
+        run: |
+          docker run -d --name api --network host $API_ENV typecord-backend
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3333/api/health; then echo; exit 0; fi
+            sleep 1
+          done
+          docker logs api
+          exit 1
+
+      - name: Container não roda como root
+        run: test "$(docker exec api id -u)" != "0"
+
+      - name: Graceful shutdown (SIGTERM)
+        run: |
+          docker stop --time 15 api
+          docker logs api 2>&1 | grep "Recebido SIGTERM"
+          test "$(docker inspect api --format '{{.State.ExitCode}}')" = "0"
+
+      - name: Build da imagem do frontend
+        run: docker build -t typecord-frontend discord/frontend
+
+      - name: Subir o frontend e testar rotas do React Router
+        run: |
+          docker run -d --name web -p 8080:8080 typecord-frontend
+          for i in $(seq 1 15); do curl -fsS -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/ | grep -q '<div id="root">'
+          curl -fsS http://127.0.0.1:8080/channels/typecord/geral | grep -q '<div id="root">'
+
+      - name: Logs em caso de falha
+        if: failure()
+        run: |
+          docker logs api || true
+          docker logs web || true
