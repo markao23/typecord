@@ -1,10 +1,7 @@
 import mysql from "mysql2/promise";
 import { env } from "../env.js";
 
-/** é variavel pra colocar o certificado no render */
-const sslConfig = process.env.DB_CA_CERT
-    ? { ca: process.env.DB_CA_CERT, rejectUnauthorized: true}
-    : { rejectUnauthorized: false };
+
 /**
  * Pool de conexoes com MySQL/ MariaDB
  * 
@@ -17,7 +14,9 @@ export const db = mysql.createPool({
    user: process.env.DB_USER,
    password: process.env.DB_PASSWORD,
    database: process.env.DB_NAME,
-   ...(process.env.DB_SSL === "true" ? { ssl: sslConfig } : {}),
+   ssl: process.env.DB_SSL === 'true'
+    ? { rejectUnauthorized: false }
+    : undefined,
    connectionLimit: env.DB_CONNECTION_LIMIT,
 
    waitForConnections: true,
