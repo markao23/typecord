@@ -34,6 +34,7 @@ export const db = mysql.createPool({
 
 export async function checkDatabaseConnection(): Promise<boolean> {
     try {
+        console.log('TESTE HOST:', process.env.DB_HOST, 'TESTE URL:', process.env.DATABASE_URL);
         await db.query("SELECT 1");
         return true;
     } catch (err) {
